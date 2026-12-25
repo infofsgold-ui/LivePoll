@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Stylesheet'); ?>
+  <style>
+    html, body { height: 100%; background: #0f172a; }
+    .present-wrap {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 24px;
+      box-sizing: border-box;
+      color: #fff;
+    }
+    /* Nhóm điều khiển góc phải: nút toàn màn hình + mã phòng */
+    .present-topright {
+      position: fixed;
+      top: 16px;
+      right: 24px;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .present-code {
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 14px;
+      letter-spacing: 0.1em;
+      color: rgba(255,255,255,0.45);
+    }
+    .fs-toggle {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: rgba(255,255,255,0.7);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-family: inherit;
+      white-space: nowrap;
+      opacity: 0.35;
+      transition: opacity .2s ease, background .2s ease;
+    }
+    .fs-toggle:hover { opacity: 1; background: rgba(255,255,255,0.16); }
+
+    /* Khi trình duyệt chặn Fullscreen API: tự ép trang chiếm hết khung, bỏ lề */
+    body.zen .present-wrap { padding: 12px 16px; }
+    body.zen .present-title { margin-bottom: 14px; }
+
+    .fs-hint {
+      position: fixed;
+      left: 50%;
+      /* Đủ cao để không đè lên nút "Đang giấu kết quả" khi nút đó rơi xuống đáy ở màn hình hẹp */
+      bottom: 84px;
+      transform: translateX(-50%);
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.18);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      z-index: 20;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .25s ease;
+      text-align: center;
+      max-width: 90vw;
+    }
+    .fs-hint.show { opacity: 1; }
+    .fs-hint kbd {
+      background: rgba(0,0,0,0.35);
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-family: inherit;
+      font-weight: 700;
+    }
+    .reveal-toggle {
+      position: fixed;
+      top: 16px;
+      left: 20px;
+      z-index: 5;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: rgba(255,255,255,0.7);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-family: inherit;
+      opacity: 0.35;
+      transition: opacity .2s ease, background .2s ease;
+    }
+    .reveal-toggle:hover { opacity: 1; background: rgba(255,255,255,0.16); }
+
+    .stage {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .present-title {
+      font-size: clamp(26px, 3.4vw, 42px);
+      font-weight: 800;
+      text-align: center;
+      margin: 0 0 24px;
+      max-width: 1000px;
+      letter-spacing: -0.01em;
+    }
+    .present-pill {
+      display: inline-block;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 6px 16px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+    .present-pill.open { background: rgba(34,160,107,0.2); color: #4ade80; }
+    .present-pill.closed { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.6); }
+
+    /* ---------- Quả cầu bình chọn ---------- */
+
+    .sphere-stage {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      height: 46vh;
+      min-height: 260px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ripple-layer {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      pointer-events: none;
+    }
+
+    /* Lớp riêng cho hiệu ứng bồng bềnh để không xung đột transform với hiệu ứng "pop" */
+    .sphere-float {
+      animation: float 4s ease-in-out infinite;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50%      { transform: translateY(-12px); }
+    }
+
+    .sphere {
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background: radial-gradient(circle at 30% 30%, #38bdf8, #0369a1);
+      box-shadow: 0 0 40px rgba(56, 189, 248, 0.55), inset -14px -14px 34px rgba(0,0,0,0.45);
+      /* Độ đàn hồi khi phóng to — giống bong bóng nước thật */
+      transition: width .6s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+                  height .6s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+                  background .6s ease,
+                  box-shadow .6s ease;
+    }
+    /* Ánh sáng gợn trên bề mặt quả cầu */
+    .sphere::after {
+      content: '';
+      position: absolute;
+      width: 90%;
+      height: 90%;
+      top: 5%;
+      left: 5%;
+      border-radius: 50%;
+      background: linear-gradient(transparent, rgba(255,255,255,0.12));
+      pointer-events: none;
+    }
+
+    .sphere.tier1 {
+      background: radial-gradient(circle at 30% 30%, #a78bfa, #6d28d9);
+      box-shadow: 0 0 50px rgba(167, 139, 250, 0.6), inset -14px -14px 34px rgba(0,0,0,0.45);
+    }
+    .sphere.tier2 {
+      background: radial-gradient(circle at 30% 30%, #fb7185, #be123c);
+      box-shadow: 0 0 65px rgba(244, 63, 94, 0.75), inset -14px -14px 34px rgba(0,0,0,0.45);
+    }
+
+    /* Nhịp "thở" khi chưa ai trả lời */
+    .sphere.idle { animation: breathe 2.6s ease-in-out infinite; }
+    @keyframes breathe {
+      0%, 100% { transform: scale(1); }
+      50%      { transform: scale(1.04); }
+    }
+
+    /* Nảy nhẹ mỗi khi có thêm người trả lời */
+    .sphere.pop { animation: pop .55s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+    @keyframes pop {
+      0%   { transform: scale(1); }
+      35%  { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+
+    .sphere-inner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      z-index: 1;
+    }
+    .sphere-count {
+      font-size: 3rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      text-shadow: 0 2px 12px rgba(0,0,0,0.35);
+      transition: font-size .6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .sphere-label {
+      margin-top: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: rgba(255,255,255,0.75);
+    }
+
+    /* Gợn sóng lan ra mỗi khi có người bấm trả lời */
+    .ripple {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      border-radius: 50%;
+      border: 3px solid rgba(255,255,255,0.5);
+      transform: translate(-50%, -50%) scale(1);
+      opacity: 0.65;
+      pointer-events: none;
+      animation: ripple 1.5s ease-out forwards;
+    }
+    @keyframes ripple {
+      to { transform: translate(-50%, -50%) scale(2.1); opacity: 0; }
+    }
+
+    .name-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      max-width: 900px;
+      margin-top: 18px;
+      min-height: 30px;
+    }
+    .name-chip {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: rgba(255,255,255,0.85);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 5px 13px;
+      border-radius: 999px;
+      animation: chipIn .45s ease;
+    }
+    @keyframes chipIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Khi bật hiện kết quả trực tiếp: thu gọn quả cầu để mọi thứ vừa một màn hình */
+    #stageLive.compact .sphere-stage { height: 26vh; min-height: 170px; }
+    #stageLive.compact .name-chips { display: none; }
+    #stageLive.compact .present-title { margin-bottom: 10px; font-size: clamp(20px, 2.4vw, 30px); }
+    #stageLive.compact .present-total { margin-top: 10px; font-size: 15px; }
+    #stageLive.compact .present-pill { margin-bottom: 10px; }
+
+    @media (max-width: 900px) {
+      .reveal-toggle { top: auto; bottom: 14px; left: 50%; transform: translateX(-50%); }
+      .present-topright { top: 12px; right: 14px; gap: 10px; }
+      .present-code { font-size: 12px; }
+    }
+
+    /* ---------- Kết quả ---------- */
+
+    .present-bars { width: 100%; max-width: 900px; }
+    .present-bar-row { margin-bottom: 22px; }
+    .present-bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: clamp(16px, 2vw, 22px);
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .present-bar-track {
+      background: rgba(255,255,255,0.08);
+      border-radius: 12px;
+      height: clamp(28px, 4vw, 44px);
+      overflow: hidden;
+    }
+    .present-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #8b5cf6);
+      border-radius: 12px;
+      transition: width .5s ease;
+      min-width: 2px;
+    }
+    /* Đáp án đúng / sai khi đã chốt câu hỏi */
+    .present-bar-fill.correct { background: linear-gradient(90deg, #16a34a, #4ade80); }
+    .present-bar-fill.wrong   { background: linear-gradient(90deg, #dc2626, #fb7185); }
+    .present-bar-row.correct .present-bar-label { color: #4ade80; }
+    .present-bar-row.wrong .present-bar-label { color: rgba(255,255,255,0.5); }
+    .present-bar-row.correct .present-bar-track { box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.35); }
+    .answer-mark { font-weight: 800; margin-right: 6px; }
+
+    /* Danh sách câu trả lời học viên tự nhập ở lựa chọn "Khác" */
+    .present-others { width: 100%; max-width: 900px; margin-top: 8px; }
+    .present-others .head {
+      font-size: 14px;
+      color: rgba(255,255,255,0.5);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .present-others .list { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .present-others .chip {
+      background: rgba(255,255,255,0.09);
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: clamp(14px, 1.3vw, 18px);
+    }
+    .present-others .chip em { font-style: normal; color: rgba(255,255,255,0.45); font-size: 0.85em; }
+
+    .present-total {
+      margin-top: 22px;
+      font-size: 18px;
+      color: rgba(255,255,255,0.6);
+    }
+    .present-empty {
+      text-align: center;
+      color: rgba(255,255,255,0.6);
+      font-size: 22px;
+    }
+    .present-spinner {
+      width: 48px; height: 48px;
+      border: 4px solid rgba(255,255,255,0.15);
+      border-top-color: #38bdf8;
+      border-radius: 50%;
+      animation: pspin 0.8s linear infinite;
+      margin: 0 auto 20px;
+    }
+    @keyframes pspin { to { transform: rotate(360deg); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .sphere-float, .sphere.idle, .sphere.pop, .ripple, .name-chip { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <button class="reveal-toggle" id="revealToggle" onclick="toggleReveal()"></button>
+  <div class="present-topright">
+    <button class="fs-toggle" id="fsToggle" onclick="toggleFullscreen()" title="Bật/tắt toàn màn hình (phím F)">⛶ Toàn màn hình</button>
+    <span class="present-code" id="presentCode"></span>
+  </div>
+  <div class="fs-hint" id="fsHint"></div>
+
+  <div class="present-wrap">
+    <!-- Chờ câu hỏi -->
+    <div class="stage" id="stageWaiting">
+      <div class="present-empty"><div class="present-spinner"></div><span id="waitingText">Đang kết nối...</span></div>
+    </div>
+
+    <!-- Câu hỏi đang mở: quả cầu đếm số người đã trả lời -->
+    <div class="stage" id="stageLive" style="display:none;">
+      <span class="present-pill open">Đang mở bình chọn</span>
+      <h1 class="present-title" id="liveTitle"></h1>
+
+      <div class="sphere-stage">
+        <div class="ripple-layer" id="rippleLayer"></div>
+        <div class="sphere-float">
+          <div class="sphere idle" id="voteSphere">
+            <div class="sphere-inner">
+              <span class="sphere-count" id="sphereCount">0</span>
+              <span class="sphere-label">đã trả lời</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="present-total" id="liveTotal"></div>
+      <div class="name-chips" id="nameChips"></div>
+      <div class="present-bars" id="liveBars" style="display:none; margin-top:26px;"></div>
+    </div>
+
+    <!-- Câu hỏi đã chốt: công bố kết quả -->
+    <div class="stage" id="stageResults" style="display:none;">
+      <span class="present-pill closed">Kết quả</span>
+      <h1 class="present-title" id="resTitle"></h1>
+      <div class="present-bars" id="resBars"></div>
+      <div class="present-others" id="resOthers"></div>
+      <div class="present-total" id="resTotal"></div>
+    </div>
+  </div>
+
+  <script>
+    <?!= include('Utils'); ?>
+
+    var code = <?!= JSON.stringify(prefillCode || '') ?>;
+
+    // Mốc để tính tỉ lệ phóng to quả cầu khi phòng chưa có ai đăng ký tên.
+    var FALLBACK_MAX_PLAYERS = 50;
+
+    var sphere = { questionId: null, count: -1, maxExpected: FALLBACK_MAX_PLAYERS };
+    var revealLive = localStorage.getItem('livepoll_present_reveal') === '1';
+
+    function el(id) { return document.getElementById(id); }
+
+    function setStage(name) {
+      ['stageWaiting', 'stageLive', 'stageResults'].forEach(function (id) {
+        el(id).style.display = (id === name) ? 'flex' : 'none';
+      });
+    }
+
+    // ---------- Toàn màn hình ----------
+    // Trang này chạy trong iframe do Apps Script sinh ra. Nếu iframe đó không cho phép
+    // Fullscreen API, requestFullscreen() sẽ bị từ chối — lúc đó chuyển sang "zen mode"
+    // (ép trang chiếm hết khung, bỏ lề) và nhắc phím tắt toàn màn hình của trình duyệt.
+    var zenMode = false;
+
+    function isFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    function fsHotkeyLabel() {
+      return navigator.platform && navigator.platform.indexOf('Mac') === 0
+        ? '<kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>F</kbd>'
+        : '<kbd>F11</kbd>';
+    }
+
+    function showFsHint(html, ms) {
+      var hint = el('fsHint');
+      hint.innerHTML = html;
+      hint.className = 'fs-hint show';
+      clearTimeout(showFsHint._t);
+      showFsHint._t = setTimeout(function () { hint.className = 'fs-hint'; }, ms || 5000);
+    }
+
+    function toggleFullscreen() {
+      if (isFullscreen()) {
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        return;
+      }
+      if (zenMode) { setZen(false); return; }
+
+      var node = document.documentElement;
+      var req = node.requestFullscreen || node.webkitRequestFullscreen;
+      if (!req) { enterZenWithHint(); return; }
+
+      try {
+        var p = req.call(node);
+        if (p && p.catch) p.catch(function () { enterZenWithHint(); });
+      } catch (e) {
+        enterZenWithHint();
+      }
+    }
+
+    function enterZenWithHint() {
+      setZen(true);
+      showFsHint('Trình duyệt không cho trang này tự bật toàn màn hình. Bấm ' + fsHotkeyLabel() +
+        ' để phủ kín màn hình máy chiếu.', 8000);
+    }
+
+    function setZen(on) {
+      zenMode = on;
+      document.body.classList.toggle('zen', on);
+      syncFsToggle();
+    }
+
+    function syncFsToggle() {
+      var on = isFullscreen() || zenMode;
+      el('fsToggle').innerHTML = on ? '⤢ Thoát toàn màn hình' : '⛶ Toàn màn hình';
+    }
+
+    document.addEventListener('fullscreenchange', syncFsToggle);
+    document.addEventListener('webkitfullscreenchange', syncFsToggle);
+
+    // Phím F để bật/tắt nhanh khi đang đứng trên bục giảng
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'f' || e.key === 'F') {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        toggleFullscreen();
+      } else if (e.key === 'Escape' && zenMode) {
+        setZen(false);
+      }
+    });
+
+    function toggleReveal() {
+      revealLive = !revealLive;
+      localStorage.setItem('livepoll_present_reveal', revealLive ? '1' : '0');
+      syncRevealToggle();
+      poll();
+    }
+
+    function syncRevealToggle() {
+      el('revealToggle').textContent = revealLive
+        ? 'Đang hiện kết quả trực tiếp — bấm để ẩn'
+        : 'Đang giấu kết quả (chế độ trò chơi) — bấm để hiện';
+      el('liveBars').style.display = revealLive ? 'block' : 'none';
+      el('stageLive').className = 'stage' + (revealLive ? ' compact' : '');
+    }
+
+    // ---------- Quả cầu ----------
+
+    function sphereSizes() {
+      // Ở chế độ hiện kết quả trực tiếp, quả cầu nhỏ lại để nhường chỗ cho biểu đồ.
+      var maxSize = revealLive
+        ? Math.max(130, Math.min(220, Math.round(window.innerHeight * 0.20)))
+        : Math.max(200, Math.min(400, Math.round(window.innerHeight * 0.36)));
+      return { base: Math.round(maxSize * 0.36), max: maxSize };
+    }
+
+    /**
+     * Cập nhật quả cầu: kích thước tỉ lệ thuận với số người đã trả lời,
+     * đổi màu khi phòng sôi động, và bắn gợn sóng mỗi lần có người mới trả lời.
+     */
+    function updateSphere(count, maxExpectedPlayers) {
+      var node = el('voteSphere');
+      var sizes = sphereSizes();
+      var maxExpected = Math.max(1, maxExpectedPlayers || FALLBACK_MAX_PLAYERS);
+      sphere.maxExpected = maxExpected;
+
+      var ratio = count / maxExpected;
+      if (ratio > 1) ratio = 1;
+
+      var newSize = Math.round(sizes.base + (sizes.max - sizes.base) * ratio);
+
+      el('sphereCount').textContent = count;
+      el('sphereCount').style.fontSize = (2.2 + ratio * 2.6).toFixed(2) + 'rem';
+      node.style.width = newSize + 'px';
+      node.style.height = newSize + 'px';
+
+      // Ba nấc màu: xanh (khởi động) → tím (đang sôi) → hồng đỏ (gần đủ phòng)
+      var tier = ratio > 0.7 ? 'tier2' : (ratio > 0.35 ? 'tier1' : '');
+      node.className = 'sphere' + (tier ? ' ' + tier : '') + (count === 0 ? ' idle' : '');
+
+      if (count > sphere.count && sphere.count >= 0) {
+        spawnRipple(newSize, count - sphere.count);
+        popSphere(node);
+      }
+      sphere.count = count;
+    }
+
+    function popSphere(node) {
+      node.classList.remove('pop');
+      void node.offsetWidth; // ép trình duyệt khởi động lại animation
+      node.classList.add('pop');
+    }
+
+    function spawnRipple(size, times) {
+      var layer = el('rippleLayer');
+      var n = Math.min(times || 1, 3);
+      for (var i = 0; i < n; i++) {
+        (function (delay) {
+          setTimeout(function () {
+            var r = document.createElement('div');
+            r.className = 'ripple';
+            r.style.width = size + 'px';
+            r.style.height = size + 'px';
+            layer.appendChild(r);
+            setTimeout(function () { if (r.parentNode) r.parentNode.removeChild(r); }, 1600);
+          }, delay);
+        })(i * 180);
+      }
+    }
+
+    // ---------- Render ----------
+
+    function barsHtml(q) {
+      return q.options.map(function (opt, i) {
+        var count = q.counts[i] || 0;
+        var pct = q.total ? Math.round((count / q.total) * 100) : 0;
+        var cls = answerClass(q, i);
+        return '<div class="present-bar-row ' + cls + '">' +
+          '<div class="present-bar-label"><span>' + answerMark(cls) + escapeHtml(opt) + '</span><span>' + count + ' (' + pct + '%)</span></div>' +
+          '<div class="present-bar-track"><div class="present-bar-fill ' + cls + '" style="width:' + pct + '%"></div></div>' +
+          '</div>';
+      }).join('');
+    }
+
+    function renderPresent(session) {
+      var players = session.playerCount || 0;
+      el('presentCode').textContent = 'Mã phòng: ' + session.code +
+        (players ? '  ·  ' + players + ' người chơi' : '');
+
+      if (session.status !== 'active') {
+        el('waitingText').textContent = '🏁 Phiên bình chọn đã kết thúc.';
+        document.querySelector('#stageWaiting .present-spinner').style.display = 'none';
+        setStage('stageWaiting');
+        return;
+      }
+
+      var q = session.currentQuestion;
+      if (!q) {
+        document.querySelector('#stageWaiting .present-spinner').style.display = 'block';
+        el('waitingText').textContent = 'Đang chờ câu hỏi tiếp theo...';
+        setStage('stageWaiting');
+        sphere.questionId = null;
+        sphere.count = -1;
+        return;
+      }
+
+      if (q.status === 'closed') {
+        el('resTitle').textContent = q.text;
+        el('resBars').innerHTML = barsHtml(q);
+        el('resOthers').innerHTML = othersHtml(q);
+        el('resTotal').innerHTML = correctSummary(q);
+        setStage('stageResults');
+        sphere.questionId = null;
+        sphere.count = -1;
+        return;
+      }
+
+      // Câu hỏi đang mở — quả cầu chạy
+      el('liveTitle').textContent = q.text;
+
+      if (q.questionId !== sphere.questionId) {
+        // Câu hỏi mới: đưa quả cầu về trạng thái ban đầu, không bắn gợn sóng.
+        sphere.questionId = q.questionId;
+        sphere.count = -1;
+        el('nameChips').innerHTML = '';
+      }
+
+      var maxExpected = session.playerCount || FALLBACK_MAX_PLAYERS;
+      setStage('stageLive');
+      updateSphere(q.total || 0, maxExpected);
+
+      el('liveTotal').textContent = session.playerCount
+        ? q.total + ' / ' + session.playerCount + ' người chơi đã trả lời'
+        : q.total + ' người đã trả lời';
+
+      var names = q.recentVoters || [];
+      el('nameChips').innerHTML = names.map(function (n) {
+        return '<span class="name-chip">' + escapeHtml(n) + '</span>';
+      }).join('');
+
+      el('liveBars').innerHTML = revealLive ? barsHtml(q) : '';
+    }
+
+    /** Khối câu trả lời tự nhập ở lựa chọn "Khác". */
+    function othersHtml(q) {
+      if (!q.otherAnswers || !q.otherAnswers.length) return '';
+      return '<div class="head">Câu trả lời khác (' + q.otherAnswers.length + ')</div>' +
+        '<div class="list">' + q.otherAnswers.map(function (a) {
+          return '<span class="chip">' + escapeHtml(a.text) + ' <em>— ' + escapeHtml(a.name) + '</em></span>';
+        }).join('') + '</div>';
+    }
+
+    /** Dòng tổng kết dưới biểu đồ kết quả. */
+    function correctSummary(q) {
+      var base = q.total + ' người đã bình chọn';
+      if (!q.correct || !q.correct.length) return base;
+      var right = q.correct.reduce(function (sum, i) { return sum + (q.counts[i] || 0); }, 0);
+      var pct = q.total ? Math.round((right / q.total) * 100) : 0;
+      return base + '  ·  <span style="color:#4ade80; font-weight:700;">' + right + ' lượt chọn đúng (' + pct + '%)</span>';
+    }
+
+    function poll() {
+      if (!code) return;
+      google.script.run.withSuccessHandler(renderPresent).withFailureHandler(function () {}).getSessionPublic(code);
+    }
+
+    window.addEventListener('resize', function () {
+      if (sphere.questionId && sphere.count >= 0) {
+        var current = sphere.count;
+        sphere.count = -1;
+        updateSphere(current, sphere.maxExpected);
+      }
+    });
+
+    syncRevealToggle();
+    poll();
+    setInterval(poll, 2000);
+  </script>
+</body>
+</html>

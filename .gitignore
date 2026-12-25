@@ -1,0 +1,8 @@
+# Cấu hình cục bộ của clasp — chứa scriptId riêng của từng người, không nên công khai
+.clasp.json
+
+# File demo/tạm sinh ra khi kiểm thử giao diện
+_*.html
+
+.DS_Store
+node_modules/

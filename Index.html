@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Stylesheet'); ?>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand"><span class="dot"></span> LivePoll</div>
+    </div>
+
+    <div class="card center" style="padding: 32px 20px;">
+      <h1>Bình chọn trực tiếp</h1>
+      <p class="muted">Tạo bình chọn cho cuộc họp, buổi giảng dạy hoặc trao đổi — xem kết quả ngay lập tức.</p>
+    </div>
+
+    <div class="card">
+      <h2>Tôi là giảng viên / người tổ chức</h2>
+      <p class="muted">Tạo phiên bình chọn mới, chia sẻ mã phòng hoặc QR cho người tham gia.</p>
+      <a class="btn" style="text-decoration:none; margin-top:10px;" href="<?= hostUrl ?>">Tạo phiên bình chọn</a>
+    </div>
+
+    <div class="card">
+      <h2>Tôi là người tham gia</h2>
+      <p class="muted">Nhập mã phòng do người tổ chức cung cấp.</p>
+      <form method="get" action="<?= baseUrl ?>">
+        <input type="hidden" name="page" value="join">
+        <input type="text" name="code" placeholder="Nhập mã phòng, ví dụ: AB12CD" style="text-transform:uppercase; font-size:18px; text-align:center; letter-spacing:0.1em;" maxlength="6" autocomplete="off" required>
+        <button class="btn" style="margin-top:12px;" type="submit">Tham gia</button>
+      </form>
+    </div>
+  </div>
+</body>
+</html>

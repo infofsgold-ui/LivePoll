@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Stylesheet'); ?>
+  <style>
+    .report-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .survey-note {
+      background: #fff4e5; border: 1px solid #f5d9ac; color: #8a5a00;
+      border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-bottom: 14px;
+    }
+
+    .matrix-scroll { overflow-x: auto; }
+    /* min-width thay cho width để bảng nở ra và cuộn ngang khi có nhiều câu hỏi,
+       thay vì bóp các cột lại đến mức không đọc được. */
+    table.matrix { border-collapse: collapse; min-width: 100%; font-size: 13px; }
+    table.matrix th, table.matrix td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: center; white-space: nowrap; min-width: 38px; }
+    table.matrix th { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+    table.matrix th.q-survey { color: #b46b00; }
+    table.matrix td.name-cell, table.matrix th.name-cell {
+      text-align: left; font-weight: 700; position: sticky; left: 0;
+      background: var(--card); min-width: 150px; max-width: 220px;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    table.matrix tbody tr { cursor: pointer; }
+    table.matrix tbody tr:hover td { background: #f7f7fb; }
+    table.matrix tbody tr:hover td.name-cell { background: #f7f7fb; }
+    table.matrix tbody tr.active td { background: #f2f2ff; }
+    table.matrix tbody tr.active td.name-cell { background: #f2f2ff; }
+
+    .mk { font-weight: 800; font-size: 15px; }
+    .mk.right { color: var(--success); }
+    .mk.wrong { color: var(--danger); }
+    .mk.blank { color: #c9ccda; }
+    .mk.survey { color: var(--muted); font-weight: 700; font-size: 12px; }
+
+    .score-cell { font-weight: 800; }
+    .pct-bad { color: var(--danger); }
+    .pct-mid { color: #b46b00; }
+    .pct-good { color: var(--success); }
+
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 12px; }
+    .legend span b { font-size: 14px; }
+
+    /* ---- Chi tiết 1 học viên ---- */
+    .detail-row { border-left: 3px solid var(--border); padding: 10px 0 10px 14px; margin-bottom: 14px; }
+    .detail-row.right { border-left-color: var(--success); }
+    .detail-row.wrong { border-left-color: var(--danger); }
+    .detail-row.blank { border-left-color: #dfe1ea; }
+    .detail-row.survey { border-left-color: #f0c47a; }
+    .detail-q { font-weight: 700; margin-bottom: 4px; }
+    .detail-q .ord { color: var(--muted); font-weight: 600; margin-right: 6px; }
+    .detail-pick { font-size: 14px; }
+    .detail-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; margin-left: 6px; }
+    .tag.right { background: #e6f7ef; color: var(--success); }
+    .tag.wrong { background: #fdecea; color: var(--danger); }
+    .tag.blank { background: #f1f1f5; color: var(--muted); }
+    .tag.survey { background: #fff4e5; color: #b46b00; }
+    .tag.dup { background: #fdecea; color: var(--danger); }
+    .dist { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .dist b { color: var(--text); }
+
+    .summary-strip { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .summary-box { flex: 1; min-width: 92px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; text-align: center; }
+    .summary-box .n { font-size: 22px; font-weight: 800; line-height: 1.1; }
+    .summary-box .l { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; margin-top: 3px; }
+  </style>
+</head>
+<body>
+  <div class="wrap wide">
+    <div class="topbar">
+      <div class="brand"><span class="dot"></span> LivePoll · Bảng điểm</div>
+      <a class="link" href="#" id="backLink" style="font-size:13px;">&larr; Về tab giảng viên</a>
+    </div>
+
+    <div id="authGate" style="display:none;"></div>
+
+    <div id="appRoot" style="display:none;">
+    <div id="authBar"></div>
+    <div id="loading" class="card center"><div class="spinner"></div><p class="muted" style="margin-top:12px;">Đang tổng hợp kết quả…</p></div>
+
+    <div id="content" style="display:none;">
+      <div class="card">
+        <div class="report-head">
+          <div>
+            <h1 id="repTitle">—</h1>
+            <p class="muted" id="repMeta" style="margin:0;"></p>
+          </div>
+          <button class="btn secondary small" onclick="exportCsv()">⬇ Xuất CSV</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Tổng hợp cả buổi</h2>
+        <div id="surveyNote"></div>
+        <div class="summary-strip" id="summaryStrip"></div>
+        <div class="matrix-scroll"><table class="matrix" id="matrix"></table></div>
+        <div class="legend" id="legend"></div>
+        <p class="muted" style="font-size:12px; margin-top:12px;">Bấm vào tên học viên để xem chi tiết từng câu.</p>
+      </div>
+
+      <div class="card" id="detailCard" style="display:none;">
+        <h2 id="detailName">—</h2>
+        <p class="muted" id="detailSummary" style="margin-top:-4px;"></p>
+        <div id="detailBody" style="margin-top:16px;"></div>
+      </div>
+    </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    var baseUrl_ = <?!= JSON.stringify(baseUrl) ?>;
+    var sessionId_ = <?!= JSON.stringify(sessionId) ?>;
+    <?!= include('Utils'); ?>
+    <?!= include('Auth'); ?>
+
+    var report = null;
+    var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+    function el(id) { return document.getElementById(id); }
+
+    el('backLink').href = baseUrl_ + '?page=host';
+
+    requireAuth(function (user) {
+      el('authBar').innerHTML = authBarHtml(user, baseUrl_);
+      if (!sessionId_) {
+        el('loading').innerHTML = '<p class="muted">Thiếu thông tin phiên. Hãy mở bảng điểm từ tab giảng viên.</p>';
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(onReport)
+        .withFailureHandler(function (err) {
+          el('loading').innerHTML = '<p class="muted">' + escapeHtml(err.message || String(err)) + '</p>';
+        })
+        .getSessionReport(sessionId_, getAuthToken());
+    });
+
+    function onReport(data) {
+      report = data;
+      el('loading').style.display = 'none';
+      el('content').style.display = 'block';
+
+      el('repTitle').textContent = data.title || 'Phiên bình chọn';
+      el('repMeta').textContent = 'Mã ' + data.code + ' · ' + formatDateVN(data.createdAt) +
+        ' · ' + data.questions.length + ' câu hỏi · ' + data.players.length + ' học viên';
+
+      renderSummary();
+      renderMatrix();
+      renderLegend();
+    }
+
+    // ---------- tổng quan ----------
+    function renderSummary() {
+      var graded = report.gradedCount;
+      var boxes = [];
+
+      if (!graded) {
+        el('surveyNote').innerHTML = '<div class="survey-note">Buổi này không có câu hỏi nào được chấm đúng/sai — tất cả đều là câu khảo sát. Bảng dưới cho biết ai tham gia và tham gia đến đâu, không có điểm.</div>';
+      } else {
+        el('surveyNote').innerHTML = '';
+        var survey = report.questions.length - graded;
+        var sumRight = 0, sumGraded = 0;
+        report.players.forEach(function (p) { sumRight += p.right; sumGraded += p.gradedTotal; });
+        boxes.push({ n: graded + (survey ? ' / ' + report.questions.length : ''), l: survey ? 'câu có chấm' : 'câu có chấm' });
+        boxes.push({ n: (sumGraded ? Math.round(sumRight / sumGraded * 100) : 0) + '%', l: 'tỷ lệ đúng cả lớp' });
+      }
+
+      boxes.unshift({ n: report.players.length, l: 'học viên' });
+      boxes.push({ n: report.questions.length, l: 'câu hỏi' });
+
+      el('summaryStrip').innerHTML = boxes.map(function (b) {
+        return '<div class="summary-box"><div class="n">' + b.n + '</div><div class="l">' + b.l + '</div></div>';
+      }).join('');
+    }
+
+    // ---------- bảng ma trận ----------
+    function renderMatrix() {
+      var graded = report.gradedCount;
+      var qs = report.questions;
+
+      var head = '<thead><tr><th class="name-cell">Học viên</th>' +
+        qs.map(function (q) {
+          var cls = q.hasCorrect ? '' : ' class="q-survey"';
+          var label = 'C' + q.order + (q.hasCorrect ? '' : ' ks');
+          return '<th' + cls + ' title="' + escapeHtml(q.text) + '">' + label + '</th>';
+        }).join('');
+
+      head += graded
+        ? '<th>Đúng</th><th>Tỷ lệ</th>'
+        : '<th>Đã tham gia</th>';
+      head += '</tr></thead>';
+
+      var body = '<tbody>' + report.players.map(function (p, pi) {
+        var cells = qs.map(function (q) {
+          var a = p.answers[q.questionId];
+          if (!a) return '<td><span class="mk blank" title="Không trả lời">—</span></td>';
+          if (!q.hasCorrect) {
+            return '<td><span class="mk survey" title="' + escapeHtml(pickText(q, a)) + '">' +
+              a.picks.map(function (i) { return LETTERS.charAt(i) || (i + 1); }).join(',') + '</span></td>';
+          }
+          var cls = a.correct ? 'right' : 'wrong';
+          return '<td><span class="mk ' + cls + '" title="' + escapeHtml(pickText(q, a)) + '">' +
+            (a.correct ? '✓' : '✗') + '</span></td>';
+        }).join('');
+
+        var tail = graded
+          ? '<td class="score-cell">' + p.right + '/' + p.gradedTotal + '</td>' +
+            '<td class="score-cell ' + pctClass(p.percent) + '">' + p.percent + '%</td>'
+          : '<td class="score-cell">' + p.answeredCount + '/' + qs.length + '</td>';
+
+        return '<tr onclick="showDetail(' + pi + ')">' +
+          '<td class="name-cell" title="' + escapeHtml(p.name) + '">' + escapeHtml(p.name) +
+          (p.deviceCount > 1 ? ' <span class="tag dup">' + p.deviceCount + ' máy</span>' : '') +
+          '</td>' + cells + tail + '</tr>';
+      }).join('') + '</tbody>';
+
+      el('matrix').innerHTML = head + body;
+    }
+
+    function pctClass(pct) {
+      if (pct === null) return '';
+      if (pct >= 70) return 'pct-good';
+      if (pct >= 40) return 'pct-mid';
+      return 'pct-bad';
+    }
+
+    function pickText(q, a) {
+      var parts = a.picks.map(function (i) {
+        if (q.allowOther && i === q.otherIndex) {
+          return a.otherText ? 'Khác: ' + a.otherText : 'Khác';
+        }
+        return q.options[i];
+      });
+      return parts.join(', ');
+    }
+
+    function renderLegend() {
+      var items = [];
+      if (report.gradedCount) {
+        items.push('<span><b class="mk right">✓</b> Đúng</span>');
+        items.push('<span><b class="mk wrong">✗</b> Sai</span>');
+      }
+      items.push('<span><b class="mk blank">—</b> Không trả lời</span>');
+      if (report.gradedCount < report.questions.length) {
+        items.push('<span><b class="mk survey">A,B</b> Câu khảo sát (ks) — hiện lựa chọn, không chấm</span>');
+      }
+      el('legend').innerHTML = items.join('');
+    }
+
+    // ---------- chi tiết 1 học viên ----------
+    function showDetail(playerIndex) {
+      var p = report.players[playerIndex];
+      if (!p) return;
+
+      Array.prototype.forEach.call(document.querySelectorAll('#matrix tbody tr'), function (tr, i) {
+        tr.className = (i === playerIndex) ? 'active' : '';
+      });
+
+      el('detailCard').style.display = 'block';
+      el('detailName').textContent = p.name;
+
+      var parts = [];
+      if (report.gradedCount) {
+        parts.push('Đúng ' + p.right + '/' + p.gradedTotal + ' (' + p.percent + '%)');
+        if (p.wrong) parts.push(p.wrong + ' câu sai');
+        if (p.blank) parts.push(p.blank + ' câu không trả lời');
+      }
+      parts.push('Trả lời ' + p.answeredCount + '/' + report.questions.length + ' câu');
+      if (p.joinedAt) parts.push('Vào phòng ' + formatTimeVN(p.joinedAt));
+      if (p.deviceCount > 1) parts.push('Trả lời từ ' + p.deviceCount + ' thiết bị');
+      el('detailSummary').textContent = parts.join(' · ');
+
+      el('detailBody').innerHTML = report.questions.map(function (q) {
+        var a = p.answers[q.questionId];
+        var cls, tag, pick;
+
+        if (!a) {
+          cls = 'blank';
+          tag = '<span class="tag blank">Không trả lời</span>';
+          pick = '<span class="muted">—</span>';
+        } else if (!q.hasCorrect) {
+          cls = 'survey';
+          tag = '<span class="tag survey">Khảo sát — không chấm</span>';
+          pick = 'Chọn: <b>' + escapeHtml(pickText(q, a)) + '</b>';
+        } else if (a.correct) {
+          cls = 'right';
+          tag = '<span class="tag right">✓ Đúng</span>';
+          pick = 'Chọn: <b>' + escapeHtml(pickText(q, a)) + '</b>';
+        } else {
+          cls = 'wrong';
+          tag = '<span class="tag wrong">✗ Sai</span>';
+          pick = 'Chọn: <b>' + escapeHtml(pickText(q, a)) + '</b>' +
+            '<div class="detail-meta">Đáp án đúng: ' + escapeHtml(q.correct.map(function (i) { return q.options[i]; }).join(', ')) + '</div>';
+        }
+
+        var extra = '';
+        if (a && a.duplicated) {
+          extra += '<div class="detail-meta"><span class="tag dup">Trùng</span> Tên này trả lời câu đó từ nhiều thiết bị — bảng lấy lần sớm nhất.</div>';
+        }
+        if (!q.hasCorrect && q.total) {
+          extra += '<div class="dist">Cả lớp: ' + q.options.map(function (opt, i) {
+            var pct = q.total ? Math.round((q.counts[i] / q.total) * 100) : 0;
+            return escapeHtml(opt) + ' <b>' + pct + '%</b>';
+          }).join(' · ') + '</div>';
+        }
+        if (a && a.at) extra += '<div class="detail-meta">Lúc ' + formatTimeVN(a.at) + '</div>';
+
+        return '<div class="detail-row ' + cls + '">' +
+          '<div class="detail-q"><span class="ord">Câu ' + q.order + '</span>' + escapeHtml(q.text) + tag + '</div>' +
+          '<div class="detail-pick">' + pick + '</div>' + extra +
+          '</div>';
+      }).join('');
+
+      el('detailCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // ---------- xuất CSV ----------
+    function exportCsv() {
+      var qs = report.questions;
+      var head = ['Hoc vien', 'Vao phong'];
+      qs.forEach(function (q) { head.push('C' + q.order + (q.hasCorrect ? '' : ' (khao sat)')); });
+      if (report.gradedCount) head.push('Dung', 'Tong cau cham', 'Ty le %');
+      else head.push('So cau da tra loi', 'Tong cau');
+
+      var lines = [head];
+      report.players.forEach(function (p) {
+        var row = [p.name, p.joinedAt ? formatTimeVN(p.joinedAt) : ''];
+        qs.forEach(function (q) {
+          var a = p.answers[q.questionId];
+          if (!a) { row.push(''); return; }
+          var picked = pickText(q, a);
+          row.push(q.hasCorrect ? (a.correct ? 'Dung: ' : 'Sai: ') + picked : picked);
+        });
+        if (report.gradedCount) row.push(p.right, p.gradedTotal, p.percent);
+        else row.push(p.answeredCount, qs.length);
+        lines.push(row);
+      });
+
+      // Thêm phần chú giải câu hỏi ở cuối file cho dễ tra
+      lines.push([]);
+      lines.push(['Cau', 'Noi dung', 'Loai', 'Dap an dung']);
+      qs.forEach(function (q) {
+        lines.push([
+          'C' + q.order, q.text,
+          q.hasCorrect ? (q.type === 'multiple' ? 'Cham diem - nhieu dap an' : 'Cham diem - 1 dap an') : 'Khao sat',
+          q.hasCorrect ? q.correct.map(function (i) { return q.options[i]; }).join(' | ') : ''
+        ]);
+      });
+
+      var csv = lines.map(function (row) {
+        return row.map(function (cell) {
+          var v = cell === null || cell === undefined ? '' : String(cell);
+          return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+        }).join(',');
+      }).join('\r\n');
+
+      // BOM để Excel mở đúng tiếng Việt
+      var blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'LivePoll-' + report.code + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('Đã tải file CSV');
+    }
+  </script>
+</body>
+</html>

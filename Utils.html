@@ -1,0 +1,100 @@
+function showToast(msg, isError) {
+  var el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = 'toast show' + (isError ? ' error' : '');
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(function () {
+    el.className = 'toast';
+  }, 3200);
+}
+
+function getVoterHash() {
+  var key = 'livepoll_voter_id';
+  var id = localStorage.getItem(key);
+  if (!id) {
+    id = 'v_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    localStorage.setItem(key, id);
+  }
+  return id;
+}
+
+function qrImageUrl(targetUrl, size) {
+  size = size || 220;
+  return 'https://api.qrserver.com/v1/create-qr-code/?size=' + size + 'x' + size +
+    '&data=' + encodeURIComponent(targetUrl);
+}
+
+function escapeHtml(str) {
+  var div = document.createElement('div');
+  div.textContent = str == null ? '' : String(str);
+  return div.innerHTML;
+}
+
+function saveHostHistory(entry) {
+  var key = 'livepoll_host_history';
+  var list = [];
+  try { list = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { list = []; }
+  list = list.filter(function (item) { return item.sessionId !== entry.sessionId; });
+  list.unshift(entry);
+  list = list.slice(0, 30);
+  localStorage.setItem(key, JSON.stringify(list));
+}
+
+function getHostHistory() {
+  try { return JSON.parse(localStorage.getItem('livepoll_host_history') || '[]'); }
+  catch (e) { return []; }
+}
+
+function formatPct(count, total) {
+  if (!total) return '0%';
+  return Math.round((count / total) * 100) + '%';
+}
+
+function formatDateVN(iso) {
+  try {
+    var d = new Date(iso);
+    var pad = function (n) { return String(n).length < 2 ? '0' + n : String(n); };
+    return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  } catch (e) { return ''; }
+}
+
+/** Chỉ giờ:phút:giây — dùng trong bảng điểm để biết học viên trả lời lúc nào. */
+function formatTimeVN(iso) {
+  try {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    var pad = function (x) { return String(x).length < 2 ? '0' + x : String(x); };
+    return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  } catch (e) { return ''; }
+}
+
+function playerNameKey(sessionId) { return 'livepoll_player_name_' + sessionId; }
+
+function getSavedPlayerName(sessionId) {
+  if (sessionId) {
+    var scoped = localStorage.getItem(playerNameKey(sessionId));
+    if (scoped) return scoped;
+  }
+  return localStorage.getItem('livepoll_player_name') || '';
+}
+
+function savePlayerName(sessionId, name) {
+  localStorage.setItem('livepoll_player_name', name);
+  if (sessionId) localStorage.setItem(playerNameKey(sessionId), name);
+}
+
+/**
+ * Trả về 'correct' / 'wrong' / '' cho một lựa chọn.
+ * Chuỗi rỗng khi câu hỏi không có đáp án đúng, hoặc chưa được phép lộ đáp án.
+ */
+function answerClass(q, index) {
+  if (!q || !q.correct || !q.correct.length) return '';
+  return q.correct.indexOf(index) !== -1 ? 'correct' : 'wrong';
+}
+
+function answerMark(cls) {
+  if (cls === 'correct') return '<span class="answer-mark">\u2713</span>';
+  if (cls === 'wrong') return '<span class="answer-mark">\u2717</span>';
+  return '';
+}

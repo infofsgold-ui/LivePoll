@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Stylesheet'); ?>
+  <style>
+    .user-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap;
+      padding: 14px; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px;
+    }
+    .user-row.disabled { opacity: 0.55; }
+    .user-row .info { min-width: 180px; flex: 1; }
+    .user-row .info .nm { font-weight: 700; }
+    .user-row .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+    .user-row .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <div class="wrap wide">
+    <div class="topbar">
+      <div class="brand"><span class="dot"></span> LivePoll · Tài khoản</div>
+      <a class="link" href="#" id="backHost" style="font-size:13px;">&larr; Về tab giảng viên</a>
+    </div>
+
+    <div id="authGate" style="display:none;"></div>
+
+    <div id="appRoot" style="display:none;">
+      <div id="authBar"></div>
+
+      <div class="card">
+        <h2>Thêm tài khoản</h2>
+        <p class="muted" style="margin-bottom:12px;">Hệ thống sẽ sinh một mật khẩu tạm và hiện đúng một lần ngay sau khi tạo — hãy chép lại để bàn giao. Người dùng bắt buộc đổi mật khẩu ở lần đăng nhập đầu tiên.</p>
+        <div class="row">
+          <div><label>Họ và tên</label><input type="text" id="nuName" placeholder="VD: Trần Văn A"></div>
+          <div><label>Email</label><input type="text" id="nuEmail" placeholder="dùng để đăng nhập"></div>
+        </div>
+        <label>Vai trò</label>
+        <select id="nuRole">
+          <option value="teacher">Giáo viên — chỉ thấy phiên của mình</option>
+          <option value="admin">Quản trị — toàn quyền, quản lý tài khoản</option>
+        </select>
+        <button class="btn" style="margin-top:16px;" id="nuBtn" onclick="addUser()">Tạo tài khoản</button>
+        <div id="credBox"></div>
+      </div>
+
+      <div class="card">
+        <h2>Danh sách tài khoản</h2>
+        <div id="userList"><div class="empty-state"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    var baseUrl_ = <?!= JSON.stringify(baseUrl) ?>;
+    <?!= include('Utils'); ?>
+    <?!= include('Auth'); ?>
+
+    document.getElementById('backHost').href = baseUrl_ + '?page=host';
+
+    requireAuth(function (user) {
+      if (user.role !== 'admin') {
+        document.getElementById('appRoot').innerHTML =
+          '<div class="card"><div class="auth-error">Trang này chỉ dành cho tài khoản quản trị.</div>' +
+          '<a class="btn secondary" style="text-decoration:none; display:block; text-align:center;" href="' +
+          baseUrl_ + '?page=host">Về tab giảng viên</a></div>';
+        return;
+      }
+      document.getElementById('authBar').innerHTML = authBarHtml(user, baseUrl_);
+      loadUsers();
+    });
+
+    function loadUsers() {
+      google.script.run
+        .withSuccessHandler(renderUsers)
+        .withFailureHandler(onErr)
+        .listUsers(getAuthToken());
+    }
+
+    function renderUsers(users) {
+      document.getElementById('userList').innerHTML = users.map(function (u) {
+        var isMe = authUser && u.userId === authUser.userId;
+        var tag = u.role === 'admin'
+          ? '<span class="role-tag admin">Quản trị</span>'
+          : '<span class="role-tag">Giáo viên</span>';
+
+        var acts = [];
+        acts.push('<button class="btn secondary small" onclick="resetPass(\'' + u.userId + '\')">Cấp lại mật khẩu</button>');
+        if (!isMe) {
+          acts.push('<button class="btn secondary small" onclick="toggleRole(\'' + u.userId + '\',\'' +
+            (u.role === 'admin' ? 'teacher' : 'admin') + '\')">' +
+            (u.role === 'admin' ? 'Hạ thành giáo viên' : 'Nâng thành quản trị') + '</button>');
+          acts.push('<button class="btn ' + (u.status === 'active' ? 'secondary' : '') + ' small" onclick="toggleStatus(\'' +
+            u.userId + '\',\'' + (u.status === 'active' ? 'disabled' : 'active') + '\')">' +
+            (u.status === 'active' ? 'Khóa' : 'Mở khóa') + '</button>');
+        }
+
+        return '<div class="user-row' + (u.status === 'active' ? '' : ' disabled') + '">' +
+          '<div class="info"><div class="nm">' + escapeHtml(u.name) + tag +
+          (isMe ? ' <span class="muted" style="font-size:12px;">(bạn)</span>' : '') + '</div>' +
+          '<div class="meta">' + escapeHtml(u.email) + ' · ' + u.sessionCount + ' phiên · tạo ' + formatDateVN(u.createdAt) +
+          (u.status === 'active' ? '' : ' · <b>đã khóa</b>') +
+          (u.mustChangePassword ? ' · <b>chưa đổi mật khẩu tạm</b>' : '') + '</div></div>' +
+          '<div class="acts">' + acts.join('') + '</div></div>';
+      }).join('');
+    }
+
+    function addUser() {
+      var name = document.getElementById('nuName').value.trim();
+      var email = document.getElementById('nuEmail').value.trim();
+      if (!name) { showToast('Vui lòng nhập họ tên', true); return; }
+      if (!email) { showToast('Vui lòng nhập email', true); return; }
+
+      document.getElementById('nuBtn').disabled = true;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          document.getElementById('nuBtn').disabled = false;
+          document.getElementById('nuName').value = '';
+          document.getElementById('nuEmail').value = '';
+          showCredentials('Đã tạo tài khoản cho ' + res.name, res.email, res.tempPassword);
+          loadUsers();
+        })
+        .withFailureHandler(function (err) {
+          document.getElementById('nuBtn').disabled = false;
+          onErr(err);
+        })
+        .createUser(getAuthToken(), name, email, document.getElementById('nuRole').value);
+    }
+
+    function resetPass(userId) {
+      if (!confirm('Cấp lại mật khẩu tạm cho tài khoản này? Người đó sẽ bị đăng xuất khỏi mọi thiết bị.')) return;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          showCredentials('Đã cấp lại mật khẩu cho ' + res.name, res.email, res.tempPassword);
+          loadUsers();
+        })
+        .withFailureHandler(onErr)
+        .resetUserPassword(getAuthToken(), userId);
+    }
+
+    /** Mật khẩu tạm chỉ hiện đúng một lần ở đây; không nơi nào lưu lại dạng đọc được. */
+    function showCredentials(title, email, password) {
+      document.getElementById('credBox').innerHTML =
+        '<div class="cred-box">' +
+        '<div style="font-weight:700; margin-bottom:8px;">' + escapeHtml(title) + '</div>' +
+        '<div class="muted" style="font-size:12px;">Email đăng nhập</div>' +
+        '<div class="val">' + escapeHtml(email) + '</div>' +
+        '<div class="muted" style="font-size:12px; margin-top:8px;">Mật khẩu tạm</div>' +
+        '<div class="val" id="tempPass">' + escapeHtml(password) + '</div>' +
+        '<p class="muted" style="font-size:12px; margin:10px 0 0;">Chép lại ngay — đóng hộp này là không xem lại được. Người dùng sẽ phải đổi mật khẩu ở lần đăng nhập đầu.</p>' +
+        '<div class="row" style="margin-top:10px;">' +
+        '<button class="btn secondary small" onclick="copyTempPass()">Chép mật khẩu</button>' +
+        '<button class="btn secondary small" onclick="document.getElementById(\'credBox\').innerHTML=\'\'">Đóng</button>' +
+        '</div></div>';
+    }
+
+    function copyTempPass() {
+      var text = document.getElementById('tempPass').textContent;
+      var box = document.createElement('textarea');
+      box.value = text;
+      document.body.appendChild(box);
+      box.select();
+      try { document.execCommand('copy'); showToast('Đã chép mật khẩu tạm'); }
+      catch (e) { showToast('Không chép được — hãy chép thủ công', true); }
+      document.body.removeChild(box);
+    }
+
+    function toggleStatus(userId, status) {
+      if (status === 'disabled' && !confirm('Khóa tài khoản này? Người đó sẽ bị đăng xuất và không đăng nhập được nữa.')) return;
+      google.script.run.withSuccessHandler(renderUsers).withFailureHandler(onErr)
+        .setUserStatus(getAuthToken(), userId, status);
+    }
+
+    function toggleRole(userId, role) {
+      google.script.run.withSuccessHandler(renderUsers).withFailureHandler(onErr)
+        .setUserRole(getAuthToken(), userId, role);
+    }
+
+    function onErr(err) { showToast(err.message || String(err), true); }
+  </script>
+</body>
+</html>

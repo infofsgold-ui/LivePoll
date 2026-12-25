@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Stylesheet'); ?>
+  <style>
+    .opt-input-row { display: flex; gap: 8px; margin-bottom: 8px; }
+    .opt-input-row input { flex: 1; }
+    .opt-input-row button { flex-shrink: 0; }
+    .correct-toggle {
+      flex-shrink: 0;
+      width: 44px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      color: #c9ccda;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background .15s ease, border-color .15s ease, color .15s ease;
+    }
+    .correct-toggle:hover { border-color: var(--success); color: var(--success); }
+    .correct-toggle.on { background: var(--success); border-color: var(--success); color: #fff; }
+    .type-toggle { display: flex; gap: 8px; margin-bottom: 4px; }
+    .type-toggle button { flex: 1; padding: 9px; border-radius: 8px; border: 1.5px solid var(--border); background: #fff; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
+    .type-toggle button.active { border-color: var(--primary); color: var(--primary); background: #f2f2ff; }
+    .other-switch {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 10px;
+      padding: 11px 13px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .other-switch.on { border-color: var(--primary); background: #f2f2ff; }
+    .other-switch .box {
+      width: 18px; height: 18px; border-radius: 5px;
+      border: 2px solid var(--border);
+      flex-shrink: 0; margin-top: 1px;
+      position: relative;
+    }
+    .other-switch.on .box { background: var(--primary); border-color: var(--primary); }
+    .other-switch.on .box::after {
+      content: '✓'; color: #fff; font-size: 12px; font-weight: 800;
+      position: absolute; top: -2px; left: 2px;
+    }
+    .other-switch .txt { font-size: 13px; line-height: 1.45; }
+    .other-switch .txt b { display: block; font-size: 14px; margin-bottom: 2px; }
+
+    .other-list { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .other-item {
+      background: #f2f2ff; border: 1px solid #dcdcfa; color: var(--primary-dark);
+      border-radius: 8px; padding: 5px 10px; font-size: 12px;
+    }
+    .other-item span { color: var(--muted); font-weight: 600; }
+
+    .correct-picker { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .correct-picker .chip {
+      border: 1.5px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .correct-picker .chip:hover { border-color: var(--success); color: var(--success); }
+    .correct-picker .chip.on { background: var(--success); border-color: var(--success); color: #fff; }
+    #liveTick { display:inline-block; width:8px; height:8px; border-radius:50%; background: var(--success); margin-right:6px; animation: pulse 1.4s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.3;} }
+
+    /* ============ Chuyển động ============
+       Mọi hiệu ứng đều tắt khi hệ điều hành bật "giảm chuyển động" (cuối khối này). */
+
+    @keyframes lp-rise    { from { opacity:0; transform: translateY(14px); } to { opacity:1; transform:none; } }
+    @keyframes lp-pop     { 0% { opacity:0; transform: scale(.55); } 65% { transform: scale(1.1); } 100% { opacity:1; transform: scale(1); } }
+    @keyframes lp-bump    { 0%,100% { transform: scale(1); } 38% { transform: scale(1.32); } }
+    @keyframes lp-slide   { from { opacity:0; transform: translateX(-12px); } to { opacity:1; transform:none; } }
+    @keyframes lp-spin    { to { transform: rotate(360deg); } }
+    @keyframes lp-glow    { 0%,100% { box-shadow: 0 0 0 0 rgba(34,160,107,.35); } 55% { box-shadow: 0 0 0 7px rgba(34,160,107,0); } }
+    @keyframes lp-collapse{ to { opacity:0; transform: translateX(26px); max-height:0; margin-bottom:0; } }
+    /* Vệt sáng quét qua mã phòng rồi nghỉ — hút mắt về thứ học viên cần nhìn, không nhấp nháy liên tục. */
+    @keyframes lp-sheen   { 0% { background-position:-150% 0; } 20% { background-position:250% 0; } 100% { background-position:250% 0; } }
+
+    .lp-rise  { animation: lp-rise  .44s cubic-bezier(.22,.9,.3,1) both; }
+    .lp-pop   { animation: lp-pop   .36s cubic-bezier(.22,1.25,.36,1) both; }
+    .lp-slide { animation: lp-slide .34s cubic-bezier(.22,.9,.3,1) both; }
+    .lp-bump  { animation: lp-bump  .46s cubic-bezier(.3,1.4,.5,1); }
+    @keyframes lp-tick { 0%,100% { transform: scale(1); } 40% { transform: scale(1.16); color: var(--primary); } }
+    .lp-tick { animation: lp-tick .4s ease; }
+    .bar-row .label-line span { display: inline-block; }
+
+    /* Đổi khung tạo phiên <-> bảng điều khiển */
+    #createPanel, #historyPanel, #dashboard { transition: opacity .22s ease; }
+    .lp-leaving { opacity: 0 !important; pointer-events: none; }
+
+    /* Mã phòng */
+    .code-badge {
+      position: relative; overflow: hidden;
+      background-image:
+        linear-gradient(100deg, transparent 38%, rgba(255,255,255,.42) 50%, transparent 62%),
+        linear-gradient(135deg, #5b5fef 0%, #8b5cf6 100%);
+      background-size: 220% 100%, 100% 100%;
+      background-repeat: no-repeat;
+      animation: lp-sheen 7s linear 1.1s infinite;
+    }
+
+    .qr-box img { transition: transform .25s cubic-bezier(.22,.9,.3,1), box-shadow .25s ease; }
+    .qr-box img:hover { transform: scale(1.06); box-shadow: 0 8px 22px rgba(20,20,50,.14); }
+
+    /* Người chơi vào phòng */
+    .player-chip { display:inline-block; margin:0 6px 6px 0; }
+    #playerCountPill { display:inline-block; transition: background .2s ease, color .2s ease; }
+
+    /* Danh sách phiên: nhấc nhẹ khi rê chuột, thay cho việc làm mờ đi */
+    .history-item {
+      border-radius: 10px; padding-left: 10px; padding-right: 10px;
+      transition: background .18s ease, transform .18s cubic-bezier(.22,.9,.3,1);
+    }
+    .history-item:hover { opacity: 1; background: #f4f5fb; transform: translateX(4px); }
+
+    /* Thẻ câu hỏi */
+    .qlist-item { transition: box-shadow .2s ease, border-color .2s ease; }
+    .qlist-item:hover { border-color: #d6d9ea; box-shadow: 0 3px 14px rgba(20,20,50,.07); }
+    .qlist-item .pill.open { animation: lp-glow 2.1s ease-out infinite; }
+    .bar-row .label-line span:last-child { transition: color .2s ease; }
+
+    /* Nút đang xử lý: khoá lại và quay vòng chờ, để không bấm hai lần */
+    .btn.is-busy { position: relative; color: transparent !important; pointer-events: none; }
+    .btn.is-busy::after {
+      content: ''; position: absolute; top: 50%; left: 50%;
+      width: 16px; height: 16px; margin: -8px 0 0 -8px;
+      border: 2px solid rgba(255,255,255,.45); border-top-color: #fff;
+      border-radius: 50%; animation: lp-spin .6s linear infinite;
+    }
+    .btn.secondary.is-busy::after { border-color: rgba(91,95,239,.3); border-top-color: var(--primary); }
+
+    /* Ô lựa chọn thêm/bớt */
+    .opt-input-row { max-height: 60px; overflow: visible; }
+    .opt-input-row.lp-removing { animation: lp-collapse .26s ease forwards; overflow: hidden; }
+
+    .correct-toggle, .type-toggle button, .correct-picker .chip, .other-switch {
+      transition: background .18s ease, border-color .18s ease, color .18s ease, transform .12s ease;
+    }
+    .correct-toggle:active, .correct-picker .chip:active, .type-toggle button:active { transform: scale(.94); }
+    .other-switch .box { transition: background .18s ease, border-color .18s ease; }
+    .other-switch .box::after { transition: opacity .18s ease; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .lp-rise, .lp-pop, .lp-slide, .lp-bump, .lp-tick,
+      .code-badge, .qlist-item .pill.open, .opt-input-row.lp-removing { animation: none !important; }
+      .code-badge { background-image: linear-gradient(135deg, #5b5fef 0%, #8b5cf6 100%); }
+      .history-item:hover, .qr-box img:hover { transform: none; }
+      * { transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap wide">
+    <div class="topbar">
+      <div class="brand"><span class="dot"></span> LivePoll · Giảng viên</div>
+      <a class="link" href="<?= baseUrl ?>" style="font-size:13px;">&larr; Trang chủ</a>
+    </div>
+
+    <div id="authGate" style="display:none;"></div>
+
+    <div id="appRoot" style="display:none;">
+    <div id="authBar"></div>
+
+    <!-- CREATE SESSION -->
+    <div id="createPanel" class="card">
+      <h2>Tạo phiên bình chọn mới</h2>
+      <label>Tiêu đề buổi họp / bài giảng</label>
+      <input type="text" id="titleInput" placeholder="VD: Họp phòng ban thứ 2, Bài giảng Chương 3...">
+      <button class="btn" id="createBtn" style="margin-top:14px;" onclick="createSession()">Tạo phiên</button>
+    </div>
+
+    <div id="historyPanel" class="card" style="display:none;">
+      <h2>Tất cả phiên bình chọn</h2>
+      <p class="muted" style="font-size:12px; margin:-4px 0 10px;">Danh sách này lấy từ server, xem được trên mọi thiết bị — phục vụ tra cứu/báo cáo.</p>
+      <div id="historyList"></div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="dashboard" style="display:none;">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+          <div>
+            <h2 id="sessTitle" style="margin-bottom:2px;"></h2>
+            <span class="pill" id="sessStatusPill"></span>
+          </div>
+          <button class="btn secondary small" onclick="endSession()">Kết thúc phiên</button>
+        </div>
+
+        <div class="code-badge" id="codeBadge"></div>
+        <div class="qr-box"><img id="qrImg" width="180" height="180" alt="QR tham gia"></div>
+        <p class="muted center" style="margin:6px 0 0; word-break:break-all;">
+          <span id="joinUrlText"></span>
+        </p>
+        <div id="playersBox" style="margin-top:14px; border-top:1px solid var(--border); padding-top:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <b style="font-size:14px;">👥 Người chơi đã vào phòng</b>
+            <span class="pill" id="playerCountPill">0</span>
+          </div>
+          <div id="playerList" class="muted" style="font-size:13px; margin-top:8px;">Chưa có ai tham gia.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📺 Màn hình trình chiếu</h2>
+        <p class="muted" style="margin-bottom:12px;">Mở ở một tab/cửa sổ riêng để chiếu lên máy chiếu cho học viên. Khi câu hỏi đang mở, màn hình hiện quả cầu phóng to dần theo số người đã trả lời (giấu kết quả để giữ kịch tính); bấm <b>Chốt câu hỏi</b> để công bố kết quả lên màn hình.</p>
+        <a class="btn secondary" id="presentLink" href="#" target="_blank" style="text-decoration:none; display:block; text-align:center;">Mở màn hình trình chiếu &#8599;</a>
+      </div>
+
+      <div class="card">
+        <h2>📊 Bảng điểm từng học viên</h2>
+        <p class="muted" style="margin-bottom:12px;">Xem lại từng học viên đã trả lời gì, từ câu đầu đến câu cuối. Học viên được gộp theo <b>tên</b> nên đổi máy giữa buổi vẫn về một dòng. Câu chọn nhiều đáp án tính đúng khi chọn đủ đáp án đúng và không chọn đáp án sai nào.</p>
+        <a class="btn secondary" id="reportLink" href="#" target="_blank" style="text-decoration:none; display:block; text-align:center;">Mở bảng điểm &#8599;</a>
+      </div>
+
+      <div class="card">
+        <h2><span id="liveTick"></span><span id="questionFormTitle">Thêm câu hỏi</span></h2>
+        <label>Nội dung câu hỏi</label>
+        <textarea id="qText" rows="2" placeholder="VD: Bạn thích phương án nào nhất?"></textarea>
+
+        <label>Loại câu hỏi</label>
+        <div class="type-toggle">
+          <button type="button" id="typeSingleBtn" class="active" onclick="setQType('single')">Chọn 1 đáp án</button>
+          <button type="button" id="typeMultiBtn" onclick="setQType('multiple')">Chọn nhiều đáp án</button>
+        </div>
+
+        <div class="other-switch" id="otherSwitch" onclick="toggleAllowOther()">
+          <span class="box"></span>
+          <span class="txt"><b>Thêm lựa chọn &ldquo;Khác&rdquo;</b>
+            Học viên tích vào &ldquo;Khác&rdquo; rồi tự nhập câu trả lời của mình. Ô &ldquo;Khác&rdquo; luôn nằm cuối danh sách và không được tính là đáp án đúng.</span>
+        </div>
+
+        <label>Các lựa chọn <span style="font-weight:500; text-transform:none;">— tích <b style="color:var(--success);">✓</b> vào đáp án đúng (bỏ trống nếu chỉ là khảo sát, không chấm đúng/sai)</span></label>
+        <div id="optionsWrap"></div>
+        <button class="btn secondary small" type="button" onclick="addOptionFieldUser()">+ Thêm lựa chọn</button>
+
+        <button class="btn" id="submitQuestionBtn" style="margin-top:16px;" onclick="submitQuestion()">Thêm câu hỏi</button>
+        <button class="btn secondary" id="cancelEditBtn" style="margin-top:8px; display:none;" onclick="cancelEdit()">Hủy sửa</button>
+      </div>
+
+      <div class="card">
+        <h2>Danh sách câu hỏi</h2>
+        <div id="questionsList"><div class="empty-state"><div class="big">🗳️</div>Chưa có câu hỏi nào</div></div>
+      </div>
+    </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    var baseUrl_ = <?!= JSON.stringify(baseUrl) ?>;
+    <?!= include('Utils'); ?>
+    <?!= include('Auth'); ?>
+
+    // state.hostToken nay giữ TOKEN ĐĂNG NHẬP, không còn là mã riêng của từng phiên.
+    // Server kiểm tra token này rồi đối chiếu người đăng nhập với chủ sở hữu phiên.
+    var state = { sessionId: null, hostToken: null, pollTimer: null, currentType: 'single', editingQuestionId: null, lastQuestions: [], allowOther: false };
+
+    function el(id) { return document.getElementById(id); }
+
+    // ---------- chuyển động ----------
+
+    function motionOK() {
+      try { return !window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+      catch (e) { return true; }
+    }
+
+    /** Chạy một hiệu ứng, kể cả khi phần tử vừa chạy nó xong. */
+    function playAnim(node, cls) {
+      if (!node || !motionOK()) return;
+      node.classList.remove(cls);
+      void node.offsetWidth;   // buộc tính lại layout để animation khởi động lại từ đầu
+      node.classList.add(cls);
+    }
+
+    /** Hiện lần lượt từng phần tử, mỗi cái trễ hơn cái trước một nhịp. */
+    function staggerIn(nodes, step) {
+      if (!motionOK()) return;
+      Array.prototype.forEach.call(nodes, function (n, i) {
+        n.style.animationDelay = (i * (step || 60)) + 'ms';
+        playAnim(n, 'lp-rise');
+      });
+    }
+
+    /** Đếm từ số đang hiện tới số mới thay vì nhảy cóc. */
+    function countTo(node, to) {
+      if (!node) return;
+      var from = parseInt(String(node.textContent).replace(/[^0-9]/g, ''), 10);
+      if (isNaN(from)) from = 0;
+      clearInterval(node._lpTimer);
+      if (!motionOK() || from === to) { node.textContent = to; return; }
+
+      var start = Date.now(), dur = 420;
+      node._lpTimer = setInterval(function () {
+        var t = Math.min(1, (Date.now() - start) / dur);
+        var eased = 1 - Math.pow(1 - t, 3);
+        node.textContent = Math.round(from + (to - from) * eased);
+        if (t >= 1) { clearInterval(node._lpTimer); node.textContent = to; }
+      }, 16);
+    }
+
+    /** Khoá nút lại trong lúc chờ server, để không bấm trúng hai lần. */
+    function busy(id, on) {
+      var b = el(id);
+      if (!b) return;
+      if (on) b.classList.add('is-busy'); else b.classList.remove('is-busy');
+      b.disabled = !!on;
+    }
+
+    // ---------- history ----------
+    function loadSessionList() {
+      google.script.run.withSuccessHandler(renderHistory).withFailureHandler(function () { renderHistory([]); }).listSessions(getAuthToken());
+    }
+
+    function renderHistory(list) {
+      if (!list.length) { el('historyPanel').style.display = 'none'; return; }
+      var firstTime = el('historyPanel').style.display !== 'block';
+      el('historyPanel').style.display = 'block';
+      el('historyList').innerHTML = list.map(function (item) {
+        var pillClass = item.status === 'active' ? 'open' : 'closed';
+        var pillText = item.status === 'active' ? 'Đang diễn ra' : 'Đã kết thúc';
+        // Quản trị viên thấy phiên của mọi người nên cần biết phiên này của ai.
+        var owner = (authUser && authUser.role === 'admin' && item.ownerName && !item.isMine)
+          ? ' · <b>' + escapeHtml(item.ownerName) + '</b>' : '';
+        return '<div class="history-item" onclick="resumeSession(\'' + item.sessionId + '\')">' +
+          '<div><strong>' + escapeHtml(item.title) + '</strong><br>' +
+          '<span class="muted">Mã: ' + item.code + ' · ' + formatDateVN(item.createdAt) + ' · ' + item.questionCount + ' câu hỏi' + owner + '</span></div>' +
+          '<span class="pill ' + pillClass + '">' + pillText + '</span></div>';
+      }).join('');
+
+      if (firstTime) staggerIn(el('historyList').children, 45);
+    }
+
+    function resumeSession(sessionId) {
+      state.sessionId = sessionId;
+      state.hostToken = getAuthToken();
+      google.script.run.withSuccessHandler(onAdminLoaded).withFailureHandler(onError).getSessionAdmin(sessionId, state.hostToken);
+    }
+
+    // ---------- create ----------
+    function createSession() {
+      var title = el('titleInput').value.trim();
+      if (!title) { showToast('Vui lòng nhập tiêu đề', true); return; }
+      busy('createBtn', true);
+      google.script.run.withSuccessHandler(function (res) {
+        state.sessionId = res.sessionId;
+        state.hostToken = getAuthToken();
+        google.script.run.withSuccessHandler(function (admin) {
+          busy('createBtn', false);
+          onAdminLoaded(admin);
+        }).withFailureHandler(function (err) {
+          busy('createBtn', false);
+          onError(err);
+        }).getSessionAdmin(res.sessionId, state.hostToken);
+      }).withFailureHandler(function (err) {
+        busy('createBtn', false);
+        onError(err);
+      }).createSession(title, getAuthToken());
+    }
+
+    // ---------- dashboard render ----------
+    /** Chuyển từ khung tạo phiên sang bảng điều khiển, chỉ chạy hiệu ứng ở lần đầu. */
+    function showDashboard() {
+      var dash = el('dashboard');
+      if (dash.style.display === 'block') return;
+
+      el('createPanel').style.display = 'none';
+      el('historyPanel').style.display = 'none';
+      dash.style.display = 'block';
+      staggerIn(dash.querySelectorAll(':scope > .card'), 70);
+    }
+
+    function onAdminLoaded(admin) {
+      showDashboard();
+
+      el('sessTitle').textContent = admin.title;
+      var pill = el('sessStatusPill');
+      pill.textContent = admin.status === 'active' ? 'Đang diễn ra' : 'Đã kết thúc';
+      pill.className = 'pill ' + (admin.status === 'active' ? 'open' : 'closed');
+
+      el('codeBadge').textContent = admin.code;
+      el('qrImg').src = qrImageUrl(admin.joinUrl, 240);
+      el('joinUrlText').textContent = admin.joinUrl;
+      el('presentLink').href = baseUrl_ + '?page=present&code=' + admin.code;
+      el('reportLink').href = baseUrl_ + '?page=report&session=' + encodeURIComponent(state.sessionId);
+      renderPlayers(admin.players || []);
+
+      state.lastQuestions = admin.questions;
+      renderQuestions(admin.questions, admin.status);
+
+      if (!state.pollTimer && admin.status === 'active') {
+        state.pollTimer = setInterval(refreshAdmin, 3000);
+      }
+      if (admin.status !== 'active' && state.pollTimer) {
+        clearInterval(state.pollTimer);
+        state.pollTimer = null;
+      }
+    }
+
+    function refreshAdmin() {
+      if (!state.sessionId) return;
+      google.script.run.withSuccessHandler(onAdminLoaded).withFailureHandler(function () {}).getSessionAdmin(state.sessionId, state.hostToken);
+    }
+
+    function renderPlayers(players) {
+      var pill = el('playerCountPill');
+      var box = el('playerList');
+      var before = state.playerCount || 0;
+
+      if (players.length > before) playAnim(pill, 'lp-bump');
+      countTo(pill, players.length);
+      state.playerCount = players.length;
+
+      // data-mode cho biết ô đang chứa gì. Lần đầu nó chưa có, nên dù đang hiển thị
+      // câu "Chưa có ai tham gia." từ HTML tĩnh thì nhánh dưới vẫn dọn sạch trước khi gắn chip.
+      if (!players.length) {
+        if (box.getAttribute('data-mode') !== 'empty') {
+          box.innerHTML = 'Chưa có ai tham gia.';
+          box.setAttribute('data-mode', 'empty');
+        }
+        return;
+      }
+      if (box.getAttribute('data-mode') !== 'list') {
+        box.innerHTML = '';
+        box.setAttribute('data-mode', 'list');
+      }
+
+      // Giữ nguyên chip của người đã vào — nếu dựng lại cả danh sách mỗi 3 giây
+      // thì toàn bộ tên sẽ nhấp nháy và không ai thấy được ai vừa vào.
+      var wanted = {};
+      players.forEach(function (p, i) { wanted[i + '|' + p.name] = true; });
+
+      Array.prototype.slice.call(box.children).forEach(function (c) {
+        if (!wanted[c.getAttribute('data-key')]) c.remove();
+      });
+
+      var have = {};
+      Array.prototype.forEach.call(box.children, function (c) { have[c.getAttribute('data-key')] = true; });
+
+      players.forEach(function (p, i) {
+        var key = i + '|' + p.name;
+        if (have[key]) return;
+        var chip = document.createElement('span');
+        chip.className = 'pill player-chip';
+        chip.setAttribute('data-key', key);
+        chip.textContent = p.name;
+        box.appendChild(chip);
+        playAnim(chip, 'lp-pop');
+      });
+    }
+
+    /** Dấu vân tay phần "khung" của câu hỏi. Đổi thì mới dựng lại thẻ. */
+    function questionSignature(q, sessionStatus) {
+      return [
+        sessionStatus, q.status, q.text, q.type, q.allowOther ? 1 : 0,
+        q.options.join('\u0001'),
+        (q.correct || []).join(','),
+        (q.otherAnswers || []).map(function (a) { return a.name + ':' + a.text; }).join('\u0001')
+      ].join('\u0002');
+    }
+
+    function buildQuestionCard(q, sessionStatus, sig) {
+      var pillClass = q.status === 'open' ? 'open' : (q.status === 'closed' ? 'closed' : 'draft');
+      var pillText = q.status === 'open' ? 'Đang mở' : (q.status === 'closed' ? 'Đã đóng' : 'Nháp');
+
+      var actionBtn = '';
+      if (sessionStatus === 'active') {
+        if (q.status === 'draft') {
+          actionBtn = '<button class="btn small" onclick="doOpen(\'' + q.questionId + '\')">Mở bình chọn</button> ' +
+            '<button class="btn secondary small" onclick="editQuestionForm(\'' + q.questionId + '\')">Sửa</button>';
+        } else if (q.status === 'open') {
+          actionBtn = '<button class="btn secondary small" onclick="doClose(\'' + q.questionId + '\')">Đóng bình chọn</button>';
+        } else {
+          actionBtn = '<button class="btn small" onclick="doOpen(\'' + q.questionId + '\')">Mở lại bình chọn</button>';
+        }
+      }
+
+      // data-bar / data-count / data-total đánh dấu những chỗ đổi liên tục,
+      // để các nhịp poll sau cập nhật thẳng vào đó thay vì dựng lại cả thẻ.
+      var bars = q.options.map(function (opt, i) {
+        var count = q.counts[i] || 0;
+        var pct = q.total ? Math.round((count / q.total) * 100) : 0;
+        var cls = answerClass(q, i);
+        return '<div class="bar-row ' + cls + '"><div class="label-line"><span>' + answerMark(cls) + escapeHtml(opt) + '</span>' +
+          '<span data-count="' + i + '">' + count + ' (' + pct + '%)</span></div>' +
+          '<div class="bar-track"><div class="bar-fill ' + cls + '" data-bar="' + i + '" style="width:' + pct + '%"></div></div></div>';
+      }).join('');
+
+      var otherHtml = '';
+      if (q.otherAnswers && q.otherAnswers.length) {
+        otherHtml = '<div class="other-list">' + q.otherAnswers.map(function (a) {
+          return '<span class="other-item">' + escapeHtml(a.text) + ' <span>— ' + escapeHtml(a.name) + '</span></span>';
+        }).join('') + '</div>';
+      }
+
+      // Câu hỏi đã mở/đã chốt không sửa được nội dung, nhưng vẫn đặt được đáp án đúng.
+      var picker = '';
+      if (sessionStatus === 'active' && q.status !== 'draft') {
+        var correct = q.correct || [];
+        var pickable = q.allowOther ? q.options.slice(0, q.otherIndex) : q.options;
+        picker = '<div class="correct-picker"><span class="muted" style="font-size:12px;">Đáp án đúng:</span>' +
+          pickable.map(function (opt, i) {
+            return '<button type="button" class="chip' + (correct.indexOf(i) !== -1 ? ' on' : '') +
+              '" onclick="pickCorrect(\'' + q.questionId + '\', ' + i + ')">' + escapeHtml(opt) + '</button>';
+          }).join('') +
+          (correct.length ? '<button type="button" class="chip" onclick="pickCorrect(\'' + q.questionId + '\', -1)">Bỏ chấm</button>' : '') +
+          '</div>';
+      }
+
+      var card = document.createElement('div');
+      card.className = 'qlist-item';
+      card.setAttribute('data-qid', q.questionId);
+      card.setAttribute('data-sig', sig);
+      card.innerHTML =
+        '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">' +
+        '<strong>' + escapeHtml(q.text) + '</strong>' +
+        '<span class="pill ' + pillClass + '">' + pillText + '</span>' +
+        '</div>' +
+        '<div style="margin-top:10px;">' + bars + '</div>' +
+        '<div class="total-line" data-total>' + q.total + ' người đã bình chọn</div>' +
+        otherHtml +
+        picker +
+        (actionBtn ? '<div style="margin-top:10px;">' + actionBtn + '</div>' : '');
+      return card;
+    }
+
+    /**
+     * Cập nhật số phiếu và độ dài thanh ngay trên thẻ đang có.
+     * Đây là chỗ làm thanh kết quả trượt mượt: .bar-fill đã có transition sẵn,
+     * nhưng trước kia mỗi nhịp poll dựng lại thẻ nên trình duyệt vẽ thẳng vào độ dài cuối.
+     */
+    function updateQuestionStats(card, q, quiet) {
+      q.options.forEach(function (opt, i) {
+        var count = q.counts[i] || 0;
+        var pct = q.total ? Math.round((count / q.total) * 100) : 0;
+
+        var bar = card.querySelector('[data-bar="' + i + '"]');
+        if (bar) bar.style.width = pct + '%';
+
+        var lab = card.querySelector('[data-count="' + i + '"]');
+        if (lab) {
+          var text = count + ' (' + pct + '%)';
+          if (lab.textContent !== text) {
+            lab.textContent = text;
+            if (!quiet) playAnim(lab, 'lp-tick');
+          }
+        }
+      });
+
+      var tot = card.querySelector('[data-total]');
+      if (tot) {
+        var want = q.total + ' người đã bình chọn';
+        if (tot.textContent !== want) tot.textContent = want;
+      }
+    }
+
+    function renderQuestions(questions, sessionStatus) {
+      var wrap = el('questionsList');
+
+      if (!questions.length) {
+        if (!wrap.querySelector('.empty-state')) {
+          wrap.innerHTML = '<div class="empty-state"><div class="big">🗳️</div>Chưa có câu hỏi nào</div>';
+        }
+        return;
+      }
+      if (wrap.querySelector('.empty-state')) wrap.innerHTML = '';
+
+      var wanted = {};
+      questions.forEach(function (q) { wanted[q.questionId] = true; });
+      Array.prototype.slice.call(wrap.children).forEach(function (c) {
+        if (!wanted[c.getAttribute('data-qid')]) c.remove();
+      });
+
+      var byId = {};
+      Array.prototype.forEach.call(wrap.children, function (c) { byId[c.getAttribute('data-qid')] = c; });
+
+      questions.forEach(function (q, idx) {
+        var sig = questionSignature(q, sessionStatus);
+        var card = byId[q.questionId];
+        var isNew = false;
+
+        if (!card) {
+          card = buildQuestionCard(q, sessionStatus, sig);
+          isNew = true;
+        } else if (card.getAttribute('data-sig') !== sig) {
+          var fresh = buildQuestionCard(q, sessionStatus, sig);
+          wrap.replaceChild(fresh, card);
+          card = fresh;
+        }
+
+        if (wrap.children[idx] !== card) wrap.insertBefore(card, wrap.children[idx] || null);
+        if (isNew) playAnim(card, 'lp-slide');
+
+        updateQuestionStats(card, q, isNew);
+      });
+    }
+
+    /** Bấm chip để đặt đáp án đúng; index = -1 nghĩa là bỏ chấm đúng/sai. */
+    function pickCorrect(qid, index) {
+      var q = state.lastQuestions.filter(function (qq) { return qq.questionId === qid; })[0];
+      if (!q) return;
+      var correct = (q.correct || []).slice();
+
+      if (index === -1) {
+        correct = [];
+      } else if (q.type === 'multiple') {
+        var pos = correct.indexOf(index);
+        if (pos === -1) correct.push(index); else correct.splice(pos, 1);
+      } else {
+        correct = (correct.length === 1 && correct[0] === index) ? [] : [index];
+      }
+
+      google.script.run.withSuccessHandler(function (admin) {
+        onAdminLoaded(admin);
+        showToast(correct.length ? 'Đã cập nhật đáp án đúng' : 'Đã bỏ chấm đúng/sai cho câu hỏi này');
+      }).withFailureHandler(onError).setCorrectAnswers(state.sessionId, state.hostToken, qid, correct);
+    }
+
+    function doOpen(qid) {
+      google.script.run.withSuccessHandler(onAdminLoaded).withFailureHandler(onError).openQuestion(state.sessionId, state.hostToken, qid);
+    }
+    function doClose(qid) {
+      google.script.run.withSuccessHandler(onAdminLoaded).withFailureHandler(onError).closeQuestion(state.sessionId, state.hostToken, qid);
+    }
+    function endSession() {
+      if (!confirm('Kết thúc phiên bình chọn? Người tham gia sẽ không thể bình chọn thêm.')) return;
+      google.script.run.withSuccessHandler(onAdminLoaded).withFailureHandler(onError).closeSession(state.sessionId, state.hostToken);
+    }
+
+    // ---------- question form ----------
+    function setQType(type) {
+      state.currentType = type;
+      el('typeSingleBtn').className = type === 'single' ? 'active' : '';
+      el('typeMultiBtn').className = type === 'multiple' ? 'active' : '';
+
+      if (type !== 'multiple') {
+        var on = document.querySelectorAll('.correct-toggle.on');
+        for (var i = 1; i < on.length; i++) on[i].classList.remove('on');
+      }
+    }
+
+    function toggleAllowOther() {
+      setAllowOther(!state.allowOther);
+    }
+
+    function setAllowOther(on) {
+      state.allowOther = !!on;
+      el('otherSwitch').className = 'other-switch' + (state.allowOther ? ' on' : '');
+    }
+
+    function addOptionField(value, isCorrect) {
+      var wrap = el('optionsWrap');
+      var row = document.createElement('div');
+      row.className = 'opt-input-row';
+      row.innerHTML = '<button type="button" class="correct-toggle" title="Đánh dấu đây là đáp án đúng" onclick="toggleCorrect(this)">✓</button>' +
+        '<input type="text" class="opt-field" placeholder="Lựa chọn">' +
+        '<button type="button" class="btn secondary small" onclick="removeOptionRow(this)">✕</button>';
+      wrap.appendChild(row);
+      if (value) row.querySelector('input').value = value;
+      if (isCorrect) row.querySelector('.correct-toggle').classList.add('on');
+      return row;
+    }
+
+    /** Người dùng bấm "+ Thêm lựa chọn": trượt vào rồi đặt con trỏ sẵn trong ô. */
+    function addOptionFieldUser() {
+      var row = addOptionField();
+      playAnim(row, 'lp-slide');
+      row.querySelector('input').focus();
+    }
+
+    function removeOptionRow(btn) {
+      var row = btn.parentNode;
+      if (!motionOK()) { row.remove(); return; }
+      row.classList.add('lp-removing');
+      setTimeout(function () { row.remove(); }, 260);
+    }
+
+    // Câu hỏi chọn 1 đáp án thì chỉ được có 1 đáp án đúng — hành xử như radio.
+    function toggleCorrect(btn) {
+      var turningOn = !btn.classList.contains('on');
+      if (turningOn && state.currentType !== 'multiple') {
+        document.querySelectorAll('.correct-toggle.on').forEach(function (b) { b.classList.remove('on'); });
+      }
+      btn.classList.toggle('on', turningOn);
+    }
+
+    /** Đọc các lựa chọn kèm cờ đúng/sai, bỏ ô trống rồi mới đánh chỉ số. */
+    function readOptions() {
+      var options = [], correct = [];
+      Array.prototype.forEach.call(document.querySelectorAll('#optionsWrap .opt-input-row'), function (row) {
+        var value = row.querySelector('.opt-field').value.trim();
+        if (!value) return;
+        if (row.querySelector('.correct-toggle').classList.contains('on')) correct.push(options.length);
+        options.push(value);
+      });
+      return { options: options, correct: correct };
+    }
+
+    function resetQuestionForm() {
+      state.editingQuestionId = null;
+      el('qText').value = '';
+      el('optionsWrap').innerHTML = '';
+      addOptionField(); addOptionField();
+      setQType('single');
+      setAllowOther(false);
+      el('questionFormTitle').textContent = 'Thêm câu hỏi';
+      el('submitQuestionBtn').textContent = 'Thêm câu hỏi';
+      el('cancelEditBtn').style.display = 'none';
+    }
+
+    function editQuestionForm(qid) {
+      var q = state.lastQuestions.filter(function (qq) { return qq.questionId === qid; })[0];
+      if (!q) return;
+      state.editingQuestionId = qid;
+      el('qText').value = q.text;
+      el('optionsWrap').innerHTML = '';
+      var correct = q.correct || [];
+      // q.options có kèm "Khác" ở cuối — đó là ô ảo do server thêm, không phải ô nhập.
+      var editable = q.allowOther ? q.options.slice(0, q.otherIndex) : q.options;
+      editable.forEach(function (opt, i) { addOptionField(opt, correct.indexOf(i) !== -1); });
+      setQType(q.type);
+      setAllowOther(q.allowOther);
+      el('questionFormTitle').textContent = 'Sửa câu hỏi';
+      el('submitQuestionBtn').textContent = 'Lưu thay đổi';
+      el('cancelEditBtn').style.display = 'block';
+      el('qText').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function cancelEdit() {
+      resetQuestionForm();
+    }
+
+    function submitQuestion() {
+      var text = el('qText').value.trim();
+      var read = readOptions();
+      var options = read.options;
+      if (!text) { showToast('Vui lòng nhập nội dung câu hỏi', true); return; }
+      if (options.length < 2) { showToast('Cần ít nhất 2 lựa chọn', true); return; }
+      if (state.currentType !== 'multiple' && read.correct.length > 1) {
+        showToast('Câu hỏi chọn 1 đáp án chỉ được tích 1 đáp án đúng', true); return;
+      }
+
+      busy('submitQuestionBtn', true);
+      var done = function (msg) {
+        return function () {
+          busy('submitQuestionBtn', false);
+          showToast(msg);
+          resetQuestionForm();
+          refreshAdmin();
+        };
+      };
+      var failed = function (err) {
+        busy('submitQuestionBtn', false);
+        onError(err);
+      };
+
+      if (state.editingQuestionId) {
+        google.script.run.withSuccessHandler(done('Đã lưu thay đổi'))
+          .withFailureHandler(failed)
+          .editQuestion(state.sessionId, state.hostToken, state.editingQuestionId, text, state.currentType, options, read.correct, state.allowOther);
+      } else {
+        google.script.run.withSuccessHandler(done('Đã thêm câu hỏi'))
+          .withFailureHandler(failed)
+          .addQuestion(state.sessionId, state.hostToken, text, state.currentType, options, read.correct, state.allowOther);
+      }
+    }
+
+    function onError(err) {
+      showToast(err.message || String(err), true);
+    }
+
+    // ---------- init ----------
+    requireAuth(function (user) {
+      el('authBar').innerHTML = authBarHtml(user, baseUrl_);
+      resetQuestionForm();
+      loadSessionList();
+    });
+  </script>
+</body>
+</html>

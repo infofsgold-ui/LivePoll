@@ -1,0 +1,170 @@
+// ===================== Cổng đăng nhập dùng chung =====================
+// Nhúng vào trong <script> của các trang cần quyền: Host, Report, Admin.
+// Trang nào dùng thì phải có sẵn 2 phần tử: #authGate và #appRoot.
+
+var authUser = null;
+
+function authTokenKey() { return 'livepoll_auth_token'; }
+
+function getAuthToken() {
+  try { return localStorage.getItem(authTokenKey()) || ''; } catch (e) { return ''; }
+}
+
+function setAuthToken(token) {
+  try {
+    if (token) localStorage.setItem(authTokenKey(), token);
+    else localStorage.removeItem(authTokenKey());
+  } catch (e) {}
+}
+
+function authEl(id) { return document.getElementById(id); }
+
+function showGate(html) {
+  authEl('appRoot').style.display = 'none';
+  var gate = authEl('authGate');
+  gate.style.display = 'block';
+  gate.innerHTML = '<div class="auth-wrap">' + html + '</div>';
+}
+
+function authError(msg) {
+  var box = authEl('authErr');
+  if (box) box.innerHTML = '<div class="auth-error">' + escapeHtml(msg) + '</div>';
+}
+
+/**
+ * Cổng vào của mọi trang có quyền.
+ * Tự xử lý 4 trạng thái: chưa có tài khoản nào, chưa đăng nhập,
+ * bị bắt đổi mật khẩu, và đã đăng nhập hợp lệ.
+ */
+function requireAuth(onReady) {
+  google.script.run
+    .withSuccessHandler(function (status) {
+      if (status.needsBootstrap) { renderBootstrap(); return; }
+      if (!status.user) { renderLogin(); return; }
+      if (status.user.mustChangePassword) { renderForcedPasswordChange(status.user); return; }
+      authUser = status.user;
+      authEl('authGate').style.display = 'none';
+      authEl('appRoot').style.display = 'block';
+      onReady(status.user);
+    })
+    .withFailureHandler(function (err) {
+      showGate('<div class="card"><div class="auth-error">' +
+        escapeHtml(err.message || String(err)) + '</div>' +
+        '<button class="btn" onclick="location.reload()">Thử lại</button></div>');
+    })
+    .getAuthStatus(getAuthToken());
+}
+
+// ---------- tạo tài khoản quản trị đầu tiên ----------
+function renderBootstrap() {
+  showGate(
+    '<div class="card">' +
+    '<h1>Thiết lập lần đầu</h1>' +
+    '<p class="muted">Hệ thống chưa có tài khoản nào. Hãy tạo tài khoản quản trị đầu tiên — tài khoản này có toàn quyền và quản lý các tài khoản giáo viên.</p>' +
+    '<div id="authErr"></div>' +
+    '<label>Họ và tên</label><input type="text" id="bsName" placeholder="VD: Nguyễn Thị Thuỳ Dương">' +
+    '<label>Email</label><input type="text" id="bsEmail" placeholder="dùng để đăng nhập">' +
+    '<label>Mật khẩu</label><input type="password" id="bsPass" placeholder="ít nhất 8 ký tự">' +
+    '<label>Nhập lại mật khẩu</label><input type="password" id="bsPass2">' +
+    '<button class="btn" style="margin-top:16px;" id="bsBtn" onclick="doBootstrap()">Tạo tài khoản quản trị</button>' +
+    '</div>'
+  );
+}
+
+function doBootstrap() {
+  var name = authEl('bsName').value.trim();
+  var email = authEl('bsEmail').value.trim();
+  var pass = authEl('bsPass').value;
+  if (pass !== authEl('bsPass2').value) { authError('Hai ô mật khẩu chưa khớp nhau.'); return; }
+
+  authEl('bsBtn').disabled = true;
+  google.script.run
+    .withSuccessHandler(function (res) { setAuthToken(res.token); location.reload(); })
+    .withFailureHandler(function (err) {
+      authEl('bsBtn').disabled = false;
+      authError(err.message || String(err));
+    })
+    .bootstrapAdmin(name, email, pass);
+}
+
+// ---------- đăng nhập ----------
+function renderLogin() {
+  showGate(
+    '<div class="card">' +
+    '<h1>Đăng nhập</h1>' +
+    '<p class="muted">Dành cho giáo viên và quản trị viên. Học sinh không cần đăng nhập — chỉ quét mã QR.</p>' +
+    '<div id="authErr"></div>' +
+    '<label>Email</label><input type="text" id="lgEmail">' +
+    '<label>Mật khẩu</label><input type="password" id="lgPass">' +
+    '<button class="btn" style="margin-top:16px;" id="lgBtn" onclick="doLogin()">Đăng nhập</button>' +
+    '</div>'
+  );
+  authEl('lgPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+  authEl('lgEmail').focus();
+}
+
+function doLogin() {
+  authEl('lgBtn').disabled = true;
+  google.script.run
+    .withSuccessHandler(function (res) { setAuthToken(res.token); location.reload(); })
+    .withFailureHandler(function (err) {
+      authEl('lgBtn').disabled = false;
+      authError(err.message || String(err));
+    })
+    .login(authEl('lgEmail').value.trim(), authEl('lgPass').value);
+}
+
+// ---------- bắt buộc đổi mật khẩu tạm ----------
+function renderForcedPasswordChange(user) {
+  showGate(
+    '<div class="card">' +
+    '<h1>Đổi mật khẩu</h1>' +
+    '<div class="auth-note">Bạn đang dùng mật khẩu tạm do quản trị viên cấp. Hãy đặt mật khẩu riêng trước khi tiếp tục.</div>' +
+    '<div id="authErr"></div>' +
+    '<label>Mật khẩu tạm hiện tại</label><input type="password" id="cpOld">' +
+    '<label>Mật khẩu mới</label><input type="password" id="cpNew" placeholder="ít nhất 8 ký tự">' +
+    '<label>Nhập lại mật khẩu mới</label><input type="password" id="cpNew2">' +
+    '<button class="btn" style="margin-top:16px;" id="cpBtn" onclick="doChangePassword()">Lưu mật khẩu mới</button>' +
+    '<button class="btn secondary" style="margin-top:8px;" onclick="doLogout()">Đăng xuất</button>' +
+    '</div>'
+  );
+}
+
+function doChangePassword() {
+  var np = authEl('cpNew').value;
+  if (np !== authEl('cpNew2').value) { authError('Hai ô mật khẩu mới chưa khớp nhau.'); return; }
+
+  authEl('cpBtn').disabled = true;
+  google.script.run
+    .withSuccessHandler(function () { location.reload(); })
+    .withFailureHandler(function (err) {
+      authEl('cpBtn').disabled = false;
+      authError(err.message || String(err));
+    })
+    .changeMyPassword(getAuthToken(), authEl('cpOld').value, np);
+}
+
+function doLogout() {
+  var token = getAuthToken();
+  setAuthToken('');
+  google.script.run
+    .withSuccessHandler(function () { location.reload(); })
+    .withFailureHandler(function () { location.reload(); })
+    .logout(token);
+}
+
+/** Thanh trạng thái hiện ai đang đăng nhập. Chỉ quản trị viên thấy link trang tài khoản. */
+function authBarHtml(user, baseUrl) {
+  var tag = user.role === 'admin'
+    ? '<span class="role-tag admin">Quản trị</span>'
+    : '<span class="role-tag">Giáo viên</span>';
+  var adminLink = user.role === 'admin'
+    ? '<a class="btn secondary small" style="text-decoration:none;" href="' + baseUrl + '?page=admin">Quản lý tài khoản</a>'
+    : '';
+  return '<div class="auth-bar">' +
+    '<div class="who"><b>' + escapeHtml(user.name) + '</b>' + tag +
+    '<br><span class="muted">' + escapeHtml(user.email) + '</span></div>' +
+    '<div class="acts">' + adminLink +
+    '<button class="btn secondary small" onclick="doLogout()">Đăng xuất</button></div>' +
+    '</div>';
+}

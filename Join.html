@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Stylesheet'); ?>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand"><span class="dot"></span> LivePoll</div>
+      <a class="link" href="<?= baseUrl ?>" style="font-size:13px;">&larr; Trang chủ</a>
+    </div>
+
+    <!-- BƯỚC 1: MÃ PHÒNG -->
+    <div id="joinPanel" class="card">
+      <h1 style="font-size:20px;">Tham gia bình chọn</h1>
+      <p class="muted">Nhập mã phòng do người tổ chức cung cấp.</p>
+      <input type="text" id="codeInput" placeholder="VD: AB12CD" maxlength="6"
+        style="text-transform:uppercase; font-size:20px; text-align:center; letter-spacing:0.12em;">
+      <button class="btn" style="margin-top:14px;" id="codeBtn" onclick="joinRoom()">Tham gia</button>
+    </div>
+
+    <!-- BƯỚC 2: TÊN NGƯỜI CHƠI -->
+    <div id="namePanel" class="card" style="display:none;">
+      <span class="pill open" id="nameRoomPill"></span>
+      <h1 style="font-size:20px; margin-top:10px;" id="nameRoomTitle"></h1>
+      <p class="muted">Nhập tên của bạn để vào phòng. Tên này sẽ hiện trên màn hình trình chiếu khi bạn trả lời.</p>
+      <label for="nameInput">Tên người chơi</label>
+      <input type="text" id="nameInput" placeholder="VD: Minh Anh" maxlength="40" autocomplete="name"
+        style="font-size:18px; text-align:center;">
+      <button class="btn" style="margin-top:14px;" id="nameBtn" onclick="confirmName()">Vào chơi</button>
+      <button class="btn secondary" style="margin-top:10px;" onclick="backToCode()">Đổi mã phòng</button>
+    </div>
+
+    <!-- BƯỚC 3: CÂU HỎI -->
+    <div id="sessionPanel" style="display:none;">
+      <div class="card">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+          <span class="pill" id="sessPill"></span>
+          <span class="muted" style="font-size:13px;">
+            <b id="playerNameLabel"></b>
+            <a class="link" href="#" style="font-size:12px; margin-left:6px;" onclick="renameMe(); return false;">Đổi tên</a>
+          </span>
+        </div>
+        <h1 id="sessTitle" style="margin-top:8px;"></h1>
+      </div>
+
+      <div id="content"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    <?!= include('Utils'); ?>
+
+    var prefillCode = <?!= JSON.stringify(prefillCode || '') ?>;
+    var state = {
+      code: null,
+      sessionId: null,
+      playerName: '',
+      pollTimer: null,
+      lastQuestionId: null,
+      selected: [],
+      otherText: '',
+      currentQuestion: null,
+      formKey: null
+    };
+
+    function el(id) { return document.getElementById(id); }
+    function show(id, visible) { el(id).style.display = visible ? 'block' : 'none'; }
+
+    function votedKey(qid) { return 'livepoll_voted_' + qid; }
+    function markVoted(qid) { localStorage.setItem(votedKey(qid), '1'); }
+    function hasVoted(qid) { return localStorage.getItem(votedKey(qid)) === '1'; }
+
+    // ---------- Bước 1: xác thực mã phòng ----------
+
+    function joinRoom() {
+      var code = (el('codeInput').value || '').trim().toUpperCase();
+      if (code.length < 4) { showToast('Vui lòng nhập mã phòng hợp lệ', true); return; }
+
+      el('codeBtn').disabled = true;
+      google.script.run.withSuccessHandler(function (session) {
+        el('codeBtn').disabled = false;
+        state.code = code;
+        state.sessionId = session.sessionId;
+
+        var saved = getSavedPlayerName(session.sessionId);
+        var alreadyInRoom = !!localStorage.getItem(playerNameKey(session.sessionId));
+
+        if (alreadyInRoom && saved) {
+          // Đã ghi danh ở phiên này rồi (ví dụ tải lại trang) — vào thẳng câu hỏi.
+          enterSession(saved, session);
+          return;
+        }
+        showNameStep(session, saved);
+      }).withFailureHandler(function (err) {
+        el('codeBtn').disabled = false;
+        showToast(err.message || String(err), true);
+      }).getSessionPublic(code);
+    }
+
+    // ---------- Bước 2: tên người chơi ----------
+
+    function showNameStep(session, savedName) {
+      el('nameRoomPill').textContent = 'Mã phòng ' + session.code;
+      el('nameRoomTitle').textContent = session.title;
+      el('nameInput').value = savedName || '';
+      show('joinPanel', false);
+      show('sessionPanel', false);
+      show('namePanel', true);
+      el('nameInput').focus();
+    }
+
+    function backToCode() {
+      show('namePanel', false);
+      show('joinPanel', true);
+      el('codeInput').focus();
+    }
+
+    function confirmName() {
+      var name = (el('nameInput').value || '').trim().replace(/\s+/g, ' ');
+      if (name.length < 2) { showToast('Vui lòng nhập tên ít nhất 2 ký tự', true); return; }
+      if (name.length > 40) name = name.slice(0, 40);
+
+      el('nameBtn').disabled = true;
+      google.script.run.withSuccessHandler(function (session) {
+        el('nameBtn').disabled = false;
+        savePlayerName(session.sessionId, session.playerName);
+        enterSession(session.playerName, session);
+        showToast('Chào ' + session.playerName + '! Chúc bạn chơi vui.');
+      }).withFailureHandler(function (err) {
+        el('nameBtn').disabled = false;
+        showToast(err.message || String(err), true);
+      }).joinAsPlayer(state.code, name, getVoterHash());
+    }
+
+    function renameMe() {
+      var current = state.playerName;
+      var name = window.prompt('Nhập tên hiển thị mới:', current);
+      if (name === null) return;
+      name = name.trim().replace(/\s+/g, ' ');
+      if (name.length < 2) { showToast('Tên phải có ít nhất 2 ký tự', true); return; }
+
+      google.script.run.withSuccessHandler(function (session) {
+        savePlayerName(session.sessionId, session.playerName);
+        state.playerName = session.playerName;
+        el('playerNameLabel').textContent = session.playerName;
+        showToast('Đã đổi tên thành ' + session.playerName);
+      }).withFailureHandler(function (err) {
+        showToast(err.message || String(err), true);
+      }).joinAsPlayer(state.code, name, getVoterHash());
+    }
+
+    // ---------- Bước 3: chơi ----------
+
+    function enterSession(name, session) {
+      state.playerName = name;
+      el('playerNameLabel').textContent = name;
+      show('joinPanel', false);
+      show('namePanel', false);
+      show('sessionPanel', true);
+      render(session);
+      if (!state.pollTimer) scheduleNextPoll();
+    }
+
+    /**
+     * Hẹn lượt hỏi kế tiếp, mỗi máy lệch nhau một chút.
+     * Nếu cả lớp cùng hỏi đúng một thời điểm thì server bị dồn thành từng đợt;
+     * rải ra trong khoảng 2,5–3,4 giây giúp tải đều hơn mà người dùng không thấy chậm đi.
+     */
+    function scheduleNextPoll() {
+      var delay = 2500 + Math.floor(Math.random() * 900);
+      state.pollTimer = setTimeout(function () {
+        poll();
+        scheduleNextPoll();
+      }, delay);
+    }
+
+    function poll() {
+      if (!state.code) return;
+      google.script.run.withSuccessHandler(render).withFailureHandler(function () {}).getSessionPublic(state.code);
+    }
+
+    function render(session) {
+      var pill = el('sessPill');
+      pill.textContent = session.status === 'active' ? 'Đang diễn ra' : 'Đã kết thúc';
+      pill.className = 'pill ' + (session.status === 'active' ? 'open' : 'closed');
+      el('sessTitle').textContent = session.title;
+
+      var q = session.currentQuestion;
+      var contentEl = el('content');
+
+      if (session.status !== 'active') {
+        contentEl.innerHTML = '<div class="card empty-state"><div class="big">🏁</div>Phiên bình chọn đã kết thúc.</div>';
+        return;
+      }
+
+      if (!q) {
+        contentEl.innerHTML = '<div class="card empty-state"><div class="spinner"></div><p style="margin-top:14px;">Đang chờ người tổ chức mở câu hỏi...</p></div>';
+        state.lastQuestionId = null;
+        return;
+      }
+
+      if (q.questionId !== state.lastQuestionId) {
+        state.selected = [];
+        state.otherText = '';
+        state.formKey = null;
+        state.lastQuestionId = q.questionId;
+      }
+      state.currentQuestion = q;
+
+      var showResults = (q.status === 'closed') || hasVoted(q.questionId);
+
+      if (showResults) {
+        contentEl.innerHTML = renderResults(q, hasVoted(q.questionId));
+        state.formKey = null;
+      } else {
+        // Form bình chọn chỉ vẽ lại khi đổi câu hỏi. Nếu vẽ lại mỗi nhịp poll thì
+        // học viên đang gõ vào ô "Khác" sẽ bị nhảy con trỏ và mất focus.
+        var key = q.questionId + '|vote';
+        if (state.formKey !== key) {
+          contentEl.innerHTML = renderVoteForm(q);
+          state.formKey = key;
+        }
+      }
+    }
+
+    function renderResults(q, justVoted) {
+      // Trong lúc câu hỏi còn mở, chưa lộ kết quả — giữ kịch tính cho màn hình trình chiếu.
+      if (q.status !== 'closed') {
+        return '<div class="card empty-state">' +
+          '<div class="big">✅</div>' +
+          '<p style="margin:0 0 6px; font-weight:700; color:var(--text);">Đã ghi nhận câu trả lời của bạn</p>' +
+          '<p class="muted" style="margin:0;">' + q.total + ' người đã trả lời. Chờ người tổ chức chốt câu hỏi để xem kết quả.</p>' +
+          '</div>';
+      }
+
+      var bars = q.options.map(function (opt, i) {
+        var count = q.counts[i] || 0;
+        var pct = q.total ? Math.round((count / q.total) * 100) : 0;
+        var cls = answerClass(q, i);
+        return '<div class="bar-row ' + cls + '"><div class="label-line"><span>' + answerMark(cls) + escapeHtml(opt) + '</span><span>' + count + ' (' + pct + '%)</span></div>' +
+          '<div class="bar-track"><div class="bar-fill ' + cls + '" style="width:' + pct + '%"></div></div></div>';
+      }).join('');
+      var otherHtml = '';
+      if (q.otherAnswers && q.otherAnswers.length) {
+        otherHtml = '<label style="margin-top:4px;">Câu trả lời khác (' + q.otherAnswers.length + ')</label>' +
+          '<div class="other-answers">' + q.otherAnswers.map(function (a) {
+            return '<span class="chip">' + escapeHtml(a.text) + '</span>';
+          }).join('') + '</div>';
+      }
+
+      return '<div class="card">' +
+        (justVoted ? '<p class="pill open" style="margin-bottom:10px;">Đã ghi nhận bình chọn của bạn</p>' : '') +
+        '<h2>' + escapeHtml(q.text) + '</h2>' + bars + otherHtml +
+        '<div class="total-line">' + q.total + ' người đã bình chọn</div></div>';
+    }
+
+    function renderVoteForm(q) {
+      var isMulti = q.type === 'multiple';
+      var optsHtml = q.options.map(function (opt, i) {
+        var selected = state.selected.indexOf(i) !== -1;
+        var btn = '<button type="button" class="option-btn' + (selected ? ' selected' : '') + '" onclick="toggleOption(' + i + ', ' + isMulti + ')">' +
+          '<span class="box"></span>' + escapeHtml(opt) + '</button>';
+
+        // Ô nhập của "Khác" nằm ngay dưới nút, chỉ hiện khi đã tích.
+        if (q.allowOther && i === q.otherIndex) {
+          btn += '<input type="text" id="otherText" class="other-input" maxlength="200" ' +
+            'placeholder="Nhập câu trả lời của bạn..." ' +
+            'style="display:' + (selected ? 'block' : 'none') + ';" ' +
+            'value="' + escapeHtml(state.otherText || '') + '" ' +
+            'oninput="state.otherText = this.value;">';
+        }
+        return btn;
+      }).join('');
+
+      return '<div class="card">' +
+        '<span class="muted" style="font-size:12px;">' + (isMulti ? 'Chọn một hoặc nhiều đáp án' : 'Chọn một đáp án') + '</span>' +
+        '<h2 style="margin-top:6px;">' + escapeHtml(q.text) + '</h2>' +
+        '<div style="margin-top:10px;">' + optsHtml + '</div>' +
+        '<button class="btn" style="margin-top:6px;" onclick="submitVote(\'' + q.questionId + '\')">Gửi bình chọn</button>' +
+        '</div>';
+    }
+
+    function toggleOption(i, isMulti) {
+      if (isMulti) {
+        var pos = state.selected.indexOf(i);
+        if (pos === -1) state.selected.push(i); else state.selected.splice(pos, 1);
+      } else {
+        state.selected = [i];
+      }
+      var contentEl = el('content');
+      var buttons = contentEl.querySelectorAll('.option-btn');
+      buttons.forEach(function (btn, idx) {
+        btn.className = 'option-btn' + (state.selected.indexOf(idx) !== -1 ? ' selected' : '');
+      });
+
+      var otherInput = el('otherText');
+      if (otherInput) {
+        var q = state.currentQuestion;
+        var otherOn = q && state.selected.indexOf(q.otherIndex) !== -1;
+        otherInput.style.display = otherOn ? 'block' : 'none';
+        if (otherOn) otherInput.focus();
+      }
+    }
+
+    function submitVote(questionId) {
+      if (!state.selected.length) { showToast('Vui lòng chọn ít nhất 1 đáp án', true); return; }
+
+      var q = state.currentQuestion;
+      var pickedOther = q && q.allowOther && state.selected.indexOf(q.otherIndex) !== -1;
+      if (pickedOther && !(state.otherText || '').trim()) {
+        showToast('Bạn đã chọn "Khác" — vui lòng nhập câu trả lời của bạn', true);
+        var inp = el('otherText');
+        if (inp) inp.focus();
+        return;
+      }
+      google.script.run.withSuccessHandler(function () {
+        markVoted(questionId);
+        showToast('Cảm ơn bạn đã bình chọn!');
+        poll();
+      }).withFailureHandler(function (err) {
+        if ((err.message || '').indexOf('đã bình chọn') !== -1) {
+          markVoted(questionId);
+          poll();
+        }
+        showToast(err.message || String(err), true);
+      }).submitVote(state.sessionId, questionId, state.selected, getVoterHash(), state.playerName, pickedOther ? state.otherText : '');
+    }
+
+    // Enter để đi tiếp ở cả hai bước.
+    el('codeInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') joinRoom(); });
+    el('nameInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') confirmName(); });
+
+    // init — quét QR sẽ có sẵn mã phòng, chỉ cần hỏi tên.
+    if (prefillCode) {
+      el('codeInput').value = prefillCode;
+      joinRoom();
+    }
+  </script>
+</body>
+</html>
