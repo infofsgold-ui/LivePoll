@@ -2,90 +2,43 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>LivePoll</title>
-<meta name="description" content="Bình chọn trực tiếp trong lớp học — quét QR là tham gia, không cần cài gì.">
 <style>
-  :root{
-    --bg:#f4f5fb; --card:#fff; --text:#1b1d29; --muted:#6b7086;
-    --primary:#5b5fef; --primary-dark:#4448c7; --border:#e4e6f0;
-    --radius:14px; --shadow:0 2px 10px rgba(20,20,50,.06);
-  }
-  @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]){
-      --bg:#0f111a; --card:#181b26; --text:#eef0f8; --muted:#9aa0b8;
-      --border:#2a2e3e; --shadow:0 2px 14px rgba(0,0,0,.4);
-    }
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    -webkit-font-smoothing:antialiased}
-  .wrap{max-width:620px;margin:0 auto;padding:40px 16px 60px}
-  .brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:19px;letter-spacing:-.02em}
-  .brand .dot{width:11px;height:11px;border-radius:50%;background:var(--primary);
-    box-shadow:0 0 0 0 rgba(91,95,239,.4);animation:pulse 2.4s ease-out infinite}
-  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(91,95,239,.35)}55%{box-shadow:0 0 0 9px rgba(91,95,239,0)}}
-  h1{font-size:clamp(26px,6vw,36px);line-height:1.2;margin:28px 0 10px;letter-spacing:-.02em}
-  .lead{color:var(--muted);font-size:16px;line-height:1.6;margin:0 0 28px}
-  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
-    box-shadow:var(--shadow);padding:20px;margin-bottom:14px}
-  .card h2{font-size:16px;margin:0 0 4px}
-  .card p{color:var(--muted);font-size:14px;line-height:1.55;margin:0 0 14px}
-  .btn{display:block;text-align:center;text-decoration:none;padding:14px 18px;border-radius:10px;
-    font-size:15px;font-weight:700;background:var(--primary);color:#fff;
-    transition:background .15s ease,transform .08s ease}
-  .btn:hover{background:var(--primary-dark)}
-  .btn:active{transform:scale(.985)}
-  .btn.secondary{background:transparent;color:var(--text);border:1.5px solid var(--border)}
-  .btn.secondary:hover{background:var(--bg)}
-  .steps{counter-reset:s;list-style:none;padding:0;margin:0}
-  .steps li{counter-increment:s;position:relative;padding:0 0 14px 34px;color:var(--muted);
-    font-size:14px;line-height:1.55}
-  .steps li:last-child{padding-bottom:0}
-  .steps li::before{content:counter(s);position:absolute;left:0;top:0;width:22px;height:22px;
-    border-radius:50%;background:var(--primary);color:#fff;font-size:12px;font-weight:700;
-    display:flex;align-items:center;justify-content:center}
-  .steps b{color:var(--text)}
-  footer{margin-top:30px;color:var(--muted);font-size:12.5px;line-height:1.6;text-align:center}
-  footer a{color:var(--primary);text-decoration:none}
-  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+  html,body{margin:0;padding:0;height:100%;background:#f4f5fb;overflow:hidden}
+  @media (prefers-color-scheme: dark){html,body{background:#0f111a}}
+  #app{border:0;width:100%;height:100%;display:block}
+  #loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:14px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    color:#6b7086;font-size:14px;background:#f4f5fb;transition:opacity .3s ease}
+  @media (prefers-color-scheme: dark){#loading{background:#0f111a;color:#9aa0b8}}
+  #loading.hide{opacity:0;pointer-events:none}
+  .spin{width:30px;height:30px;border:3px solid #e4e6f0;border-top-color:#5b5fef;
+    border-radius:50%;animation:s .8s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion: reduce){.spin{animation:none}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="brand"><span class="dot"></span> LivePoll</div>
+<div id="loading"><div class="spin"></div><span>Đang mở LivePoll…</span></div>
+<iframe id="app" title="LivePoll" allowfullscreen
+        allow="clipboard-write; fullscreen"
+        referrerpolicy="no-referrer-when-downgrade"></iframe>
+<script>
+  var EXEC = 'https://script.google.com/macros/s/AKfycbwwXJeURPLlHHgzuhoX08l5ZfBfjULCalf0JmqlE32tLoulHtttGZNyVjLFso_uN7sO/exec';
 
-  <h1>Bình chọn trực tiếp trong lớp học</h1>
-  <p class="lead">Giảng viên tạo câu hỏi, chiếu mã QR lên màn hình. Học viên quét là trả lời được ngay trên điện thoại — không cần cài ứng dụng, không cần tài khoản.</p>
+  // Chuyển tiếp tham số từ địa chỉ github.io vào app, để các liên kết kiểu
+  // ...github.io/LivePoll/?code=ABC123 hoặc ?page=host vẫn mở đúng chỗ.
+  var allowed = ['page', 'code', 'session'];
+  var here = new URLSearchParams(location.search);
+  var out = new URLSearchParams();
+  allowed.forEach(function (k) { if (here.has(k)) out.set(k, here.get(k)); });
 
-  <div class="card">
-    <h2>Học viên</h2>
-    <p>Quét mã QR giảng viên chiếu lên, hoặc bấm vào đây rồi nhập mã phòng.</p>
-    <a class="btn" href="https://script.google.com/macros/s/AKfycbwwXJeURPLlHHgzuhoX08l5ZfBfjULCalf0JmqlE32tLoulHtttGZNyVjLFso_uN7sO/exec?page=join">Tham gia bình chọn</a>
-  </div>
-
-  <div class="card">
-    <h2>Giảng viên</h2>
-    <p>Đăng nhập để tạo phiên, soạn câu hỏi, mở màn hình trình chiếu và xem bảng điểm từng học viên.</p>
-    <a class="btn secondary" href="https://script.google.com/macros/s/AKfycbwwXJeURPLlHHgzuhoX08l5ZfBfjULCalf0JmqlE32tLoulHtttGZNyVjLFso_uN7sO/exec?page=host">Vào trang giảng viên</a>
-  </div>
-
-  <div class="card">
-    <h2>Một buổi dạy diễn ra thế nào</h2>
-    <ol class="steps">
-      <li>Giảng viên <b>tạo phiên</b> và soạn sẵn các câu hỏi.</li>
-      <li>Mở <b>màn hình trình chiếu</b> lên máy chiếu — ở đó có mã phòng và mã QR cỡ lớn.</li>
-      <li>Học viên quét QR, <b>nhập tên</b>, rồi chờ câu hỏi.</li>
-      <li>Giảng viên <b>mở bình chọn</b>. Màn hình hiện quả cầu phóng to dần theo số người đã trả lời, giấu kết quả để giữ kịch tính.</li>
-      <li>Bấm <b>chốt câu hỏi</b> để công bố kết quả, đáp án đúng tô xanh, đáp án sai tô đỏ.</li>
-      <li>Hết buổi, mở <b>bảng điểm</b> để xem từng học viên trả lời gì và xuất ra file CSV.</li>
-    </ol>
-  </div>
-
-  <footer>
-    Trang này chỉ là cửa ngõ. Ứng dụng chạy trên Google Apps Script — mọi dữ liệu nằm trong Google Sheet riêng của nhà trường.
-  </footer>
-</div>
+  var frame = document.getElementById('app');
+  frame.src = EXEC + (out.toString() ? '?' + out.toString() : '');
+  frame.addEventListener('load', function () {
+    document.getElementById('loading').className = 'hide';
+  });
+</script>
 </body>
 </html>
