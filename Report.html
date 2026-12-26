@@ -71,7 +71,7 @@
   <div class="wrap wide">
     <div class="topbar">
       <div class="brand"><?!= include('Logo'); ?> LivePoll · Bảng điểm</div>
-      <a class="link" href="#" id="backLink" style="font-size:13px;">&larr; Về tab giảng viên</a>
+      <a class="link" href="#" id="backLink" style="font-size:13px;">&larr; Dashboard</a>
     </div>
 
     <div id="authGate" style="display:none;"></div>
@@ -122,7 +122,7 @@
 
     function el(id) { return document.getElementById(id); }
 
-    el('backLink').href = baseUrl_ + '?page=host';
+    el('backLink').href = baseUrl_;
 
     requireAuth(function (user) {
       el('authBar').innerHTML = authBarHtml(user, baseUrl_);

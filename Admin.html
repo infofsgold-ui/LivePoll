@@ -20,7 +20,7 @@
   <div class="wrap wide">
     <div class="topbar">
       <div class="brand"><?!= include('Logo'); ?> LivePoll · Tài khoản</div>
-      <a class="link" href="#" id="backHost" style="font-size:13px;">&larr; Về tab giảng viên</a>
+      <a class="link" href="#" id="backHost" style="font-size:13px;">&larr; Dashboard</a>
     </div>
 
     <div id="authGate" style="display:none;"></div>
@@ -58,7 +58,7 @@
     <?!= include('Utils'); ?>
     <?!= include('Auth'); ?>
 
-    document.getElementById('backHost').href = baseUrl_ + '?page=host';
+    document.getElementById('backHost').href = baseUrl_;
 
     requireAuth(function (user) {
       if (user.role !== 'admin') {

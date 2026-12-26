@@ -29,7 +29,9 @@
     .iconbtn:active{transform:scale(.92);background:var(--m-card2)}
     .avatar{width:42px;height:42px;border-radius:50%;flex-shrink:0;display:flex;
       align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#fff;
-      background:linear-gradient(135deg,var(--m-pri),#c56bf0)}
+      border:none;font-family:inherit;cursor:pointer;
+      background:linear-gradient(135deg,var(--m-pri),#c56bf0);transition:transform .1s ease}
+    .avatar:active{transform:scale(.92)}
 
     .chips{display:flex;gap:8px;overflow-x:auto;padding:0 0 14px;scrollbar-width:none}
     .chips::-webkit-scrollbar{display:none}
@@ -136,7 +138,7 @@
       <div class="mhead">
         <span class="mlogo"><?!= include('Logo'); ?></span>
         <h1>Phiên bình chọn</h1>
-        <div class="avatar" id="av">?</div>
+        <button class="avatar" id="av" onclick="tapAvatar()" title="Tài khoản">?</button>
       </div>
       <div class="chips">
         <button class="chip on" data-f="active" onclick="setFilter('active')">Đang diễn ra</button>
@@ -183,10 +185,8 @@
   </div>
 
   <div class="tabs" id="tabs" style="display:none;">
-    <button class="tab on" id="tabList" onclick="backToList()" title="Phiên">⌂</button>
-    <button class="tab" id="tabRun" onclick="goRun()" title="Điều khiển">▶</button>
-    <a class="tab" id="tabReport" href="#" target="_blank" title="Bảng điểm">📊</a>
-    <a class="tab" id="tabDash" href="#" title="Dashboard">▦</a>
+    <button class="tab on" id="tabList" onclick="backToList()" title="Danh sách phiên">⌂</button>
+    <button class="tab" id="tabRun" onclick="goRun()" title="Điều khiển phiên">▶</button>
   </div>
 
   <div id="toast" class="toast"></div>
@@ -217,7 +217,6 @@
     requireAuth(function (user) {
       el('av').textContent = initials(user.name);
       el('tabs').style.display = 'flex';
-      el('tabDash').href = baseUrl_ + '?page=dashboard';
       loadSessions();
     });
 
@@ -250,8 +249,11 @@
               '<span class="badge ' + (live ? 'live' : 'done') + '">' +
               (live ? '<span class="live-dot"></span>Đang chạy' : 'Đã xong') + '</span></div>' +
               '<h3>' + escapeHtml(s.title) + '</h3>' +
-              '<div class="meta">' + formatDateVN(s.createdAt) + ' · ' + s.questionCount + ' câu hỏi' +
-              (s.ownerName && !s.isMine ? ' · ' + escapeHtml(s.ownerName) : '') + '</div></a>';
+              '<div class="meta">' + [
+                formatDateVN(s.createdAt),
+                s.questionCount + ' câu hỏi',
+                (s.ownerName && !s.isMine) ? escapeHtml(s.ownerName) : ''
+              ].filter(function (x) { return x; }).join(' · ') + '</div></a>';
           }).join('')
         : '<div class="mempty"><div class="big">🗳️</div>' +
           (M.filter === 'active'
@@ -262,7 +264,6 @@
     // ---------- màn 2 ----------
     function openSession(id) {
       M.sessionId = id;
-      el('tabReport').href = baseUrl_ + '?page=report&session=' + encodeURIComponent(id);
       el('viewList').style.display = 'none';
       el('viewRun').style.display = 'block';
       el('tabList').className = 'tab';
@@ -406,6 +407,14 @@
       Array.prototype.forEach.call(document.querySelectorAll('#viewRun .btn-m'), function (b) {
         b.disabled = !!on;
       });
+    }
+
+    /** Thanh dưới chỉ còn 2 mục nên đây là lối đăng xuất duy nhất trên điện thoại. */
+    function tapAvatar() {
+      if (!authUser) return;
+      if (confirm('Đang đăng nhập: ' + authUser.name + '\n\nĐăng xuất khỏi thiết bị này?')) {
+        doLogout();
+      }
     }
 
     function onErr(e) { showToast(e.message || String(e), true); }

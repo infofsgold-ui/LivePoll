@@ -54,10 +54,12 @@ function doGet(e) {
     template.prefillCode = code || '';
     template.baseUrl = getScriptUrl();
   } else {
-    template = HtmlService.createTemplateFromFile('Index');
-    var base = getScriptUrl();
-    template.baseUrl = base;
-    template.hostUrl = base + '?page=host';
+    // Mở link web mà không kèm tham số nào: vào thẳng Dashboard.
+    // Cổng đăng nhập trong Dashboard tự hiện form nếu chưa đăng nhập, nên luồng là
+    // Đăng nhập -> Dashboard quản lý chung -> chọn danh mục ở thanh bên.
+    // Học viên không đi đường này: họ vào bằng ?code=... từ mã QR, hoặc ?page=join.
+    template = HtmlService.createTemplateFromFile('Dashboard');
+    template.baseUrl = getScriptUrl();
   }
 
   return template.evaluate()

@@ -54,6 +54,8 @@ function formatPct(count, total) {
 function formatDateVN(iso) {
   try {
     var d = new Date(iso);
+    // Ngày không hợp lệ thì trả chuỗi rỗng, đừng in ra "NaN/NaN/NaN NaN:NaN".
+    if (!iso || isNaN(d.getTime())) return '';
     var pad = function (n) { return String(n).length < 2 ? '0' + n : String(n); };
     return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
   } catch (e) { return ''; }

@@ -56,6 +56,9 @@ function checkAuth() {
       if (!status.user) { renderLogin(); return; }
       if (status.user.mustChangePassword) { renderForcedPasswordChange(status.user); return; }
       authUser = status.user;
+      // Xoá hẳn nội dung cổng đăng nhập, không chỉ ẩn đi: để lại ô mật khẩu trong DOM
+      // dễ khiến trình quản lý mật khẩu điền nhầm vào form đã khuất.
+      authEl('authGate').innerHTML = '';
       authEl('authGate').style.display = 'none';
       authEl('appRoot').style.display = 'block';
       if (authOnReady) authOnReady(status.user);
@@ -110,7 +113,7 @@ function renderLogin() {
     '<label>Email</label><input type="text" id="lgEmail">' +
     '<label>Mật khẩu</label><input type="password" id="lgPass">' +
     '<button class="btn" style="margin-top:16px;" id="lgBtn" onclick="doLogin()">Đăng nhập</button>' +
-    '</div>'
+    '</div>' + studentHintHtml()
   );
   authEl('lgPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
   authEl('lgEmail').focus();
@@ -172,6 +175,16 @@ function doLogout() {
     .withSuccessHandler(function () { checkAuth(); })
     .withFailureHandler(function () { checkAuth(); })
     .logout(token);
+}
+
+/**
+ * Dòng nhắc cho học viên. Trang gốc nay là màn đăng nhập, nên học viên lỡ mở
+ * link chung vẫn phải có đường vào phòng mà không cần tài khoản.
+ */
+function studentHintHtml() {
+  var base = (typeof baseUrl_ === 'string') ? baseUrl_ : '';
+  return '<p class="muted center" style="margin-top:18px; font-size:13px;">Bạn là học viên? ' +
+    '<a class="link" href="' + base + '?page=join">Vào phòng bằng mã →</a></p>';
 }
 
 /** Thanh trạng thái hiện ai đang đăng nhập. Chỉ quản trị viên thấy link trang tài khoản. */

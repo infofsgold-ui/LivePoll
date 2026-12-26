@@ -140,6 +140,19 @@
     .empty{text-align:center;padding:26px 10px;color:var(--d-muted);font-size:13.5px}
     .empty .big{font-size:34px;margin-bottom:8px}
 
+    /* Dashboard nay là trang gốc, nên cổng đăng nhập hiện ngay trên nền tối.
+       Thẻ .card dùng chung vốn nền trắng, mà chữ lại thừa hưởng màu sáng của nền tối
+       nên gần như vô hình — phải tô lại riêng ở đây. */
+    #authGate .card{background:var(--d-panel);border:1px solid var(--d-line);box-shadow:none}
+    #authGate h1{color:var(--d-text)}
+    #authGate label{color:var(--d-muted)}
+    #authGate .muted{color:var(--d-muted)}
+    #authGate input[type="text"],#authGate input[type="password"]{
+      background:var(--d-panel2);border-color:var(--d-line);color:var(--d-text)}
+    #authGate input[type="text"]:focus,#authGate input[type="password"]:focus{border-color:var(--d-accent)}
+    #authGate .btn.secondary{background:var(--d-panel2);border-color:var(--d-line);color:var(--d-text)}
+    #authGate .auth-note{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.3);color:#fbbf24}
+
     .toast{background:#2a2545}
     @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
   </style>
@@ -157,6 +170,7 @@
         <a class="nav on" href="#"><span class="ic">▦</span><span class="lb">Dashboard</span></a>
         <a class="nav" id="navHost" href="#"><span class="ic">🗳</span><span class="lb">Phiên bình chọn</span></a>
         <a class="nav" id="navStudents" href="#stu"><span class="ic">🎓</span><span class="lb">Học viên</span></a>
+        <a class="nav" id="navMobile" href="#"><span class="ic">📱</span><span class="lb">Điều khiển</span></a>
         <a class="nav" id="navAdmin" href="#" style="display:none;"><span class="ic">⚙</span><span class="lb">Tài khoản</span></a>
         <div class="spacer"></div>
         <a class="newbtn" id="navNew" href="#"><span class="plus"><span>+</span></span><span class="lb">Tạo phiên mới</span></a>
@@ -231,6 +245,7 @@
     el('navHost').href = baseUrl_ + '?page=host';
     el('navNew').href = baseUrl_ + '?page=host';
     el('allSessions').href = baseUrl_ + '?page=host';
+    el('navMobile').href = baseUrl_ + '?page=mobile';
     el('navAdmin').href = baseUrl_ + '?page=admin';
 
     requireAuth(function (user) {
