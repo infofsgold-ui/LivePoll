@@ -5,8 +5,8 @@
   "start_url": "./?page=mobile",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#121118",
-  "theme_color": "#7c5cff",
+  "background_color": "#dadec7",
+  "theme_color": "#f08a3c",
   "icons": [
     {
       "src": "icon.svg",

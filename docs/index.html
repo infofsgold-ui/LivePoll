@@ -8,19 +8,19 @@
   <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#121118">
+  <meta name="theme-color" content="#dadec7">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="LivePoll">
 <style>
-  html,body{margin:0;padding:0;height:100%;background:#f4f5fb;overflow:hidden}
-  @media (prefers-color-scheme: dark){html,body{background:#0f111a}}
+  html,body{margin:0;padding:0;height:100%;background:#dadec7;overflow:hidden}
+  @media (prefers-color-scheme: dark){html,body{background:#262c13}}
   #app{border:0;width:100%;height:100%;display:block}
   #loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
     justify-content:center;gap:14px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-    color:#6b7086;font-size:14px;background:#f4f5fb;transition:opacity .3s ease}
-  @media (prefers-color-scheme: dark){#loading{background:#0f111a;color:#9aa0b8}}
+    color:#6e7358;font-size:14px;background:#dadec7;transition:opacity .3s ease}
+  @media (prefers-color-scheme: dark){#loading{background:#262c13;color:#6e7358}}
   #loading.hide{opacity:0;pointer-events:none}
-  .spin{width:30px;height:30px;border:3px solid #e4e6f0;border-top-color:#5b5fef;
+  .spin{width:30px;height:30px;border:3px solid #e2e0cc;border-top-color:#15170e;
     border-radius:50%;animation:s .8s linear infinite}
   @keyframes s{to{transform:rotate(360deg)}}
   @media (prefers-reduced-motion: reduce){.spin{animation:none}}
