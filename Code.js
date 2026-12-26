@@ -36,6 +36,12 @@ function doGet(e) {
     template = HtmlService.createTemplateFromFile('Report');
     template.sessionId = params.session || '';
     template.baseUrl = getScriptUrl();
+  } else if (page === 'mobile') {
+    template = HtmlService.createTemplateFromFile('Mobile');
+    template.baseUrl = getScriptUrl();
+  } else if (page === 'dashboard') {
+    template = HtmlService.createTemplateFromFile('Dashboard');
+    template.baseUrl = getScriptUrl();
   } else if (page === 'admin') {
     template = HtmlService.createTemplateFromFile('Admin');
     template.baseUrl = getScriptUrl();
@@ -56,6 +62,7 @@ function doGet(e) {
 
   return template.evaluate()
     .setTitle('LivePoll')
+    .setFaviconUrl('https://infofsgold-ui.github.io/LivePoll/favicon.png')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
@@ -64,7 +71,20 @@ function include(filename) {
   return HtmlService.createHtmlOutputFromFile(filename).getContent();
 }
 
+/**
+ * Địa chỉ công khai dùng để dựng MỌI liên kết trong app: nút chuyển trang, mã QR,
+ * link màn hình trình chiếu và bảng điểm.
+ *
+ * App đang được nhúng trong trang GitHub Pages, mà mọi trang đều có <base target="_top">
+ * nên liên kết luôn phá ra khỏi khung nhúng. Nếu liên kết vẫn trỏ về script.google.com
+ * thì người dùng bị văng khỏi địa chỉ công khai ngay khi bấm nút đầu tiên.
+ *
+ * Để trống chuỗi này nếu muốn quay về dùng thẳng URL /exec của Apps Script.
+ */
+var PUBLIC_BASE_URL = 'https://infofsgold-ui.github.io/LivePoll/';
+
 function getScriptUrl() {
+  if (PUBLIC_BASE_URL) return PUBLIC_BASE_URL;
   return ScriptApp.getService().getUrl();
 }
 
@@ -115,6 +135,34 @@ function ensureSheet_(ss, name, headers) {
     sheet.setFrozenRows(1);
   }
   return sheet;
+}
+
+// ---------- Đo thời gian ----------
+// Mỗi lượt gọi ghi lại thời gian của những đoạn nặng rồi trả kèm trong trường _perf.
+// Nhờ vậy biết chính xác thời gian nằm ở đâu — đọc Sheet, tính toán, hay chỉ là
+// chi phí cố định của nền tảng Apps Script — thay vì tối ưu theo phỏng đoán.
+
+var PERF = null;
+
+function perfStart_() { PERF = { t0: Date.now(), marks: {}, reads: 0 }; }
+
+function perfMark_(label, startedAt) {
+  if (!PERF) return;
+  PERF.marks[label] = (PERF.marks[label] || 0) + (Date.now() - startedAt);
+}
+
+function timeIt_(label, fn) {
+  if (!PERF) return fn();
+  var t = Date.now();
+  try { return fn(); } finally { perfMark_(label, t); }
+}
+
+function perfResult_(cacheHit) {
+  if (!PERF) return null;
+  var out = { tong: Date.now() - PERF.t0, doc: PERF.reads, chiTiet: PERF.marks };
+  if (cacheHit) out.tuDem = true;
+  PERF = null;
+  return out;
 }
 
 // ---------- Bộ đệm trong MỘT lượt gọi ----------
@@ -177,7 +225,10 @@ function sheetToObjects_(sheet) {
   var memoKey = SHEET_MEMO ? sheet.getName() : null;
   if (memoKey && SHEET_MEMO[memoKey]) return SHEET_MEMO[memoKey];
 
+  var tRead = Date.now();
   var values = sheet.getDataRange().getValues();
+  if (PERF) { PERF.reads++; perfMark_('docSheet', tRead); }
+
   if (values.length < 2) {
     if (memoKey) SHEET_MEMO[memoKey] = [];
     return [];
@@ -488,9 +539,13 @@ function closeSession(sessionId, authToken) {
 }
 
 function getSessionAdmin(sessionId, authToken) {
+  perfStart_();
   beginReadBatch_();
-  try { return getSessionAdminInner_(sessionId, authToken); }
-  finally { endReadBatch_(); }
+  try {
+    var r = getSessionAdminInner_(sessionId, authToken);
+    r._perf = perfResult_(false);
+    return r;
+  } finally { endReadBatch_(); }
 }
 
 function getSessionAdminInner_(sessionId, authToken) {
@@ -536,6 +591,18 @@ function decorateQuestionWithResults_(q, revealCorrect) {
   var results = computeResults_(q.QuestionId, shownOptions.length, otherIndex);
   var correct = parseCorrect_(q.CorrectJSON);
 
+  // Số NGƯỜI trả lời đúng, không phải số phiếu: với câu nhiều đáp án,
+  // cộng counts của các ô đúng sẽ ra sai. Chấm đúng tuyệt đối như bảng điểm.
+  var rightCount = 0;
+  if (correct.length) {
+    Object.keys(results.picksByVoter).forEach(function (h) {
+      var picks = results.picksByVoter[h].slice().sort(function (a, b) { return a - b; });
+      var seen = {}, uniq = [];
+      picks.forEach(function (i) { if (!seen[i]) { seen[i] = true; uniq.push(i); } });
+      if (sameAnswerSet_(uniq, correct)) rightCount++;
+    });
+  }
+
   return {
     questionId: q.QuestionId,
     text: q.Text,
@@ -544,6 +611,7 @@ function decorateQuestionWithResults_(q, revealCorrect) {
     options: shownOptions,
     counts: results.counts,
     total: results.total,
+    rightCount: revealCorrect ? rightCount : null,
     recentVoters: results.recentVoters,
     hasCorrect: correct.length > 0,
     correct: revealCorrect ? correct : null,
@@ -568,9 +636,14 @@ function computeResults_(questionId, slotCount, otherIndex) {
   var counts = new Array(slotCount).fill(0);
   var voters = {};
   var otherAnswers = [];
+  var picksByVoter = {};
   votes.forEach(function (v) {
     var idx = Number(v.OptionIndex);
-    if (idx >= 0 && idx < slotCount) counts[idx]++;
+    if (idx >= 0 && idx < slotCount) {
+      counts[idx]++;
+      if (!picksByVoter[v.VoterHash]) picksByVoter[v.VoterHash] = [];
+      picksByVoter[v.VoterHash].push(idx);
+    }
 
     if (otherIndex >= 0 && idx === otherIndex) {
       var typed = sanitizeOtherText_(v.OtherText);
@@ -596,6 +669,7 @@ function computeResults_(questionId, slotCount, otherIndex) {
   return {
     counts: counts,
     total: voterList.length,
+    picksByVoter: picksByVoter,
     // Tên của những người trả lời gần nhất — dùng cho hiệu ứng quả cầu ở màn hình trình chiếu.
     recentVoters: voterList.slice(0, 12).map(function (v) { return v.name || 'Ẩn danh'; }),
     otherAnswers: otherAnswers
@@ -685,14 +759,19 @@ function joinAsPlayer(code, name, voterHash) {
  * Kết quả giống hệt nhau cho mọi người trong cùng phòng nên được đệm và dùng chung.
  */
 function getSessionPublic(code) {
+  perfStart_();
   code = (code || '').toString().trim().toUpperCase();
 
   var cache = scriptCache_();
   if (cache) {
     var hit = null;
-    try { hit = cache.get(publicCacheKey_(code)); } catch (e) {}
+    try { hit = timeIt_('docDem', function () { return cache.get(publicCacheKey_(code)); }); } catch (e) {}
     if (hit) {
-      try { return JSON.parse(hit); } catch (e) {}
+      try {
+        var cached = JSON.parse(hit);
+        cached._perf = perfResult_(true);
+        return cached;
+      } catch (e) {}
     }
   }
 
@@ -701,6 +780,7 @@ function getSessionPublic(code) {
   if (cache) {
     try { cache.put(publicCacheKey_(code), JSON.stringify(result), PUBLIC_CACHE_TTL); } catch (e) {}
   }
+  result._perf = perfResult_(false);
   return result;
 }
 
@@ -866,9 +946,13 @@ function toIso_(value) {
  * Câu không tích đáp án đúng là câu khảo sát — không tính vào điểm.
  */
 function getSessionReport(sessionId, authToken) {
+  perfStart_();
   beginReadBatch_();
-  try { return getSessionReportInner_(sessionId, authToken); }
-  finally { endReadBatch_(); }
+  try {
+    var r = getSessionReportInner_(sessionId, authToken);
+    r._perf = perfResult_(false);
+    return r;
+  } finally { endReadBatch_(); }
 }
 
 function getSessionReportInner_(sessionId, authToken) {
@@ -1403,4 +1487,229 @@ function revokeTokensFor_(ss, userId) {
   // Xoá từ dưới lên để chỉ số dòng phía trên không bị dịch.
   rows.sort(function (a, b) { return b._row - a._row; })
       .forEach(function (t) { sheet.deleteRow(t._row); });
+}
+
+// ===================== DASHBOARD GIÁO VIÊN =====================
+
+function dayKey_(d) {
+  var x = (d instanceof Date) ? d : new Date(d);
+  if (isNaN(x.getTime())) return '';
+  var p = function (n) { return n < 10 ? '0' + n : '' + n; };
+  return x.getFullYear() + '-' + p(x.getMonth() + 1) + '-' + p(x.getDate());
+}
+
+/**
+ * Tổng hợp toàn bộ hoạt động giảng dạy của một tài khoản.
+ * Chỉ dùng dữ liệu đã có sẵn: phiên, câu hỏi, phiếu bầu, người chơi —
+ * không thêm khái niệm mới như lịch dạy hay lớp học.
+ */
+var DASH_CACHE_TTL = 30;   // giây
+
+/**
+ * Dashboard quét toàn bộ 5 bảng và gộp số liệu chéo nhiều phiên — đây là lượt
+ * đọc nặng nhất trong app. Số liệu tổng kết không cần tươi từng giây, nên đệm lại
+ * 30 giây cho mỗi người. Nút làm mới trên trang bỏ qua đệm khi cần số mới nhất.
+ */
+function getTeacherDashboard(authToken, skipCache) {
+  perfStart_();
+  // Mở bộ đệm đọc TRƯỚC cả bước xác thực: buildTeacherDashboard_ cũng gọi requireUser_,
+  // nếu không gộp thì bảng Users và AuthTokens bị đọc hai lần trong cùng một lượt.
+  beginReadBatch_();
+  try {
+    var user = requireUser_(authToken);
+    var cache = scriptCache_();
+    var key = 'lp_dash_' + user.UserId;
+
+    if (cache && !skipCache) {
+      var hit = null;
+      try { hit = timeIt_('docDem', function () { return cache.get(key); }); } catch (e) {}
+      if (hit) {
+        try {
+          var cached = JSON.parse(hit);
+          cached._perf = perfResult_(true);
+          return cached;
+        } catch (e) {}
+      }
+    }
+
+    var result = buildTeacherDashboard_(authToken);
+    if (cache) {
+      try { cache.put(key, JSON.stringify(result), DASH_CACHE_TTL); } catch (e) {}
+    }
+    result._perf = perfResult_(false);
+    return result;
+  } finally {
+    endReadBatch_();
+  }
+}
+
+function buildTeacherDashboard_(authToken) {
+  var user = requireUser_(authToken);
+  var isAdmin = String(user.Role) === ROLE_ADMIN;
+  var ss = getDataSpreadsheet_();
+
+  var mySessions = sheetToObjects_(ss.getSheetByName(SHEET_SESSIONS)).filter(function (s) {
+    return isAdmin || String(s.OwnerUserId || '') === String(user.UserId);
+  });
+  var mine = {};
+  mySessions.forEach(function (s) { mine[s.SessionId] = s; });
+
+  // ---- câu hỏi của tôi ----
+  var myQuestions = sheetToObjects_(ss.getSheetByName(SHEET_QUESTIONS))
+    .filter(function (q) { return mine[q.SessionId]; });
+  var qById = {};
+  myQuestions.forEach(function (q) {
+    var correct = parseCorrect_(q.CorrectJSON);
+    qById[q.QuestionId] = {
+      sessionId: q.SessionId,
+      status: String(q.Status),
+      correct: correct,
+      hasCorrect: correct.length > 0,
+      type: String(q.Type)
+    };
+  });
+
+  // ---- người chơi, gộp theo tên như bảng điểm ----
+  var players = sheetToObjects_(ss.getSheetByName(SHEET_PLAYERS))
+    .filter(function (p) { return mine[p.SessionId]; });
+  var hashToName = {};
+  var studentSessions = {};
+  players.forEach(function (p) {
+    var key = normalizeNameKey_(p.Name);
+    if (!key) return;
+    hashToName[p.VoterHash] = String(p.Name).trim();
+    if (!studentSessions[key]) studentSessions[key] = {};
+    studentSessions[key][p.SessionId] = true;
+  });
+
+  // ---- phiếu bầu ----
+  var byDay = {};
+  var students = {};
+  var answeredPairs = {};        // (người, câu) đã trả lời — đếm lượt, không đếm từng ô tích
+  var votedSessions = {};
+
+  sheetToObjects_(ss.getSheetByName(SHEET_VOTES)).forEach(function (v) {
+    var q = qById[v.QuestionId];
+    if (!q) return;
+
+    var day = dayKey_(v.CreatedAt);
+    if (day) byDay[day] = (byDay[day] || 0) + 1;
+    votedSessions[q.sessionId] = true;
+
+    var rawName = hashToName[v.VoterHash] || String(v.VoterName || '').trim();
+    var key = normalizeNameKey_(rawName);
+    if (!key) return;
+
+    if (!students[key]) {
+      students[key] = { name: rawName, right: 0, graded: 0, answered: 0, picks: {} };
+    }
+    var st = students[key];
+    if (rawName.length > st.name.length) st.name = rawName;
+
+    var pairKey = key + '|' + v.QuestionId;
+    if (!answeredPairs[pairKey]) { answeredPairs[pairKey] = true; st.answered++; }
+
+    if (!st.picks[v.QuestionId]) st.picks[v.QuestionId] = [];
+    st.picks[v.QuestionId].push(Number(v.OptionIndex));
+  });
+
+  // ---- chấm điểm từng học viên: đúng tuyệt đối, giống bảng điểm ----
+  Object.keys(students).forEach(function (key) {
+    var st = students[key];
+    Object.keys(st.picks).forEach(function (qid) {
+      var q = qById[qid];
+      if (!q || !q.hasCorrect) return;
+      st.graded++;
+      var picks = st.picks[qid].slice().sort(function (a, b) { return a - b; });
+      if (sameAnswerSet_(picks, q.correct)) st.right++;
+    });
+    st.percent = st.graded ? Math.round((st.right / st.graded) * 100) : null;
+    st.sessions = Object.keys(studentSessions[key] || {}).length;
+    delete st.picks;
+  });
+
+  var studentList = Object.keys(students).map(function (k) { return students[k]; });
+
+  // ---- tỉ lệ tham gia: đã trả lời / số lượt đáng lẽ phải trả lời ----
+  var openedBySession = {};
+  myQuestions.forEach(function (q) {
+    if (q.Status === 'open' || q.Status === 'closed') {
+      openedBySession[q.SessionId] = (openedBySession[q.SessionId] || 0) + 1;
+    }
+  });
+  var playersBySession = {};
+  players.forEach(function (p) {
+    playersBySession[p.SessionId] = (playersBySession[p.SessionId] || 0) + 1;
+  });
+  var expected = 0;
+  Object.keys(openedBySession).forEach(function (sid) {
+    expected += openedBySession[sid] * (playersBySession[sid] || 0);
+  });
+  var answeredTotal = Object.keys(answeredPairs).length;
+
+  var totalRight = 0, totalGraded = 0;
+  studentList.forEach(function (s) { totalRight += s.right; totalGraded += s.graded; });
+
+  // ---- hoạt động 7 ngày gần nhất ----
+  var DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  var activity = [];
+  var today = new Date();
+  for (var i = 6; i >= 0; i--) {
+    var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+    var k = dayKey_(d);
+    activity.push({ day: k, label: DOW[d.getDay()], count: byDay[k] || 0, isToday: i === 0 });
+  }
+
+  // ---- danh sách phiên ----
+  mySessions.sort(function (a, b) { return new Date(b.CreatedAt) - new Date(a.CreatedAt); });
+  var ownerNames = {};
+  sheetToObjects_(ss.getSheetByName(SHEET_USERS)).forEach(function (u) {
+    ownerNames[String(u.UserId)] = String(u.Name || u.Email);
+  });
+
+  var sessionList = mySessions.map(function (s) {
+    return {
+      sessionId: s.SessionId,
+      code: String(s.Code),
+      title: String(s.Title),
+      status: String(s.Status),
+      createdAt: toIso_(s.CreatedAt),
+      questionCount: myQuestions.filter(function (q) { return q.SessionId === s.SessionId; }).length,
+      playerCount: playersBySession[s.SessionId] || 0,
+      ownerName: ownerNames[String(s.OwnerUserId || '')] || '',
+      isMine: String(s.OwnerUserId || '') === String(user.UserId)
+    };
+  });
+
+  studentList.sort(function (a, b) {
+    if (b.answered !== a.answered) return b.answered - a.answered;
+    return a.name.localeCompare(b.name, 'vi');
+  });
+
+  return {
+    viewer: publicUser_(user),
+    isAdmin: isAdmin,
+    totals: {
+      sessions: mySessions.length,
+      activeSessions: mySessions.filter(function (s) { return s.Status === 'active'; }).length,
+      questions: myQuestions.length,
+      openedQuestions: Object.keys(openedBySession).reduce(function (a, k) { return a + openedBySession[k]; }, 0),
+      students: studentList.length,
+      answers: answeredTotal
+    },
+    participation: {
+      answered: answeredTotal,
+      expected: expected,
+      percent: expected ? Math.round((answeredTotal / expected) * 100) : null
+    },
+    accuracy: {
+      right: totalRight,
+      graded: totalGraded,
+      percent: totalGraded ? Math.round((totalRight / totalGraded) * 100) : null
+    },
+    activity: activity,
+    byDay: byDay,
+    students: studentList.slice(0, 40),
+    sessions: sessionList
+  };
 }

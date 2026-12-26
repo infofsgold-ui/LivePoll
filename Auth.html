@@ -3,6 +3,7 @@
 // Trang nào dùng thì phải có sẵn 2 phần tử: #authGate và #appRoot.
 
 var authUser = null;
+var authOnReady = null;
 
 function authTokenKey() { return 'livepoll_auth_token'; }
 
@@ -37,6 +38,18 @@ function authError(msg) {
  * bị bắt đổi mật khẩu, và đã đăng nhập hợp lệ.
  */
 function requireAuth(onReady) {
+  authOnReady = onReady;
+  checkAuth();
+}
+
+/**
+ * Chạy lại bước kiểm tra đăng nhập NGAY TẠI CHỖ, không tải lại trang.
+ *
+ * Trang này nằm trong iframe hộp cát của Apps Script, có URL dùng một lần —
+ * gọi location.reload() sẽ tải lại đúng cái iframe đó và cho ra màn hình trắng,
+ * phải F5 cả cửa sổ mới hiện. Trang nhúng GitHub Pages còn thêm một lớp iframe nữa.
+ */
+function checkAuth() {
   google.script.run
     .withSuccessHandler(function (status) {
       if (status.needsBootstrap) { renderBootstrap(); return; }
@@ -45,12 +58,12 @@ function requireAuth(onReady) {
       authUser = status.user;
       authEl('authGate').style.display = 'none';
       authEl('appRoot').style.display = 'block';
-      onReady(status.user);
+      if (authOnReady) authOnReady(status.user);
     })
     .withFailureHandler(function (err) {
       showGate('<div class="card"><div class="auth-error">' +
         escapeHtml(err.message || String(err)) + '</div>' +
-        '<button class="btn" onclick="location.reload()">Thử lại</button></div>');
+        '<button class="btn" onclick="checkAuth()">Thử lại</button></div>');
     })
     .getAuthStatus(getAuthToken());
 }
@@ -79,7 +92,7 @@ function doBootstrap() {
 
   authEl('bsBtn').disabled = true;
   google.script.run
-    .withSuccessHandler(function (res) { setAuthToken(res.token); location.reload(); })
+    .withSuccessHandler(function (res) { setAuthToken(res.token); checkAuth(); })
     .withFailureHandler(function (err) {
       authEl('bsBtn').disabled = false;
       authError(err.message || String(err));
@@ -106,7 +119,7 @@ function renderLogin() {
 function doLogin() {
   authEl('lgBtn').disabled = true;
   google.script.run
-    .withSuccessHandler(function (res) { setAuthToken(res.token); location.reload(); })
+    .withSuccessHandler(function (res) { setAuthToken(res.token); checkAuth(); })
     .withFailureHandler(function (err) {
       authEl('lgBtn').disabled = false;
       authError(err.message || String(err));
@@ -136,7 +149,7 @@ function doChangePassword() {
 
   authEl('cpBtn').disabled = true;
   google.script.run
-    .withSuccessHandler(function () { location.reload(); })
+    .withSuccessHandler(function () { checkAuth(); })
     .withFailureHandler(function (err) {
       authEl('cpBtn').disabled = false;
       authError(err.message || String(err));
@@ -147,9 +160,17 @@ function doChangePassword() {
 function doLogout() {
   var token = getAuthToken();
   setAuthToken('');
+  authUser = null;
+
+  // Trang nào có vòng hỏi server định kỳ thì khai báo hàm này để dừng lại,
+  // nếu không nó sẽ tiếp tục gọi bằng token đã huỷ.
+  if (typeof window.onAuthSignedOut === 'function') {
+    try { window.onAuthSignedOut(); } catch (e) {}
+  }
+
   google.script.run
-    .withSuccessHandler(function () { location.reload(); })
-    .withFailureHandler(function () { location.reload(); })
+    .withSuccessHandler(function () { checkAuth(); })
+    .withFailureHandler(function () { checkAuth(); })
     .logout(token);
 }
 
@@ -158,13 +179,15 @@ function authBarHtml(user, baseUrl) {
   var tag = user.role === 'admin'
     ? '<span class="role-tag admin">Quản trị</span>'
     : '<span class="role-tag">Giáo viên</span>';
+  var dashLink = '<a class="btn secondary small" style="text-decoration:none;" href="' +
+    baseUrl + '?page=dashboard">Dashboard</a>';
   var adminLink = user.role === 'admin'
     ? '<a class="btn secondary small" style="text-decoration:none;" href="' + baseUrl + '?page=admin">Quản lý tài khoản</a>'
     : '';
   return '<div class="auth-bar">' +
     '<div class="who"><b>' + escapeHtml(user.name) + '</b>' + tag +
     '<br><span class="muted">' + escapeHtml(user.email) + '</span></div>' +
-    '<div class="acts">' + adminLink +
+    '<div class="acts">' + dashLink + adminLink +
     '<button class="btn secondary small" onclick="doLogout()">Đăng xuất</button></div>' +
     '</div>';
 }

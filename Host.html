@@ -163,7 +163,7 @@
 <body>
   <div class="wrap wide">
     <div class="topbar">
-      <div class="brand"><span class="dot"></span> LivePoll · Giảng viên</div>
+      <div class="brand"><?!= include('Logo'); ?> LivePoll · Giảng viên</div>
       <a class="link" href="<?= baseUrl ?>" style="font-size:13px;">&larr; Trang chủ</a>
     </div>
 
@@ -215,6 +215,13 @@
         <h2>📺 Màn hình trình chiếu</h2>
         <p class="muted" style="margin-bottom:12px;">Mở ở một tab/cửa sổ riêng để chiếu lên máy chiếu cho học viên. Khi câu hỏi đang mở, màn hình hiện quả cầu phóng to dần theo số người đã trả lời (giấu kết quả để giữ kịch tính); bấm <b>Chốt câu hỏi</b> để công bố kết quả lên màn hình.</p>
         <a class="btn secondary" id="presentLink" href="#" target="_blank" style="text-decoration:none; display:block; text-align:center;">Mở màn hình trình chiếu &#8599;</a>
+      </div>
+
+      <div class="card">
+        <h2>📱 Điều khiển bằng điện thoại</h2>
+        <p class="muted" style="margin-bottom:12px;">Quét mã này bằng điện thoại để mở bản điều khiển gọn dành cho giảng viên: chọn phiên, mở và đóng bình chọn từng câu, kết thúc phiên — vừa đi quanh lớp vừa bấm, không cần quay lại máy tính.</p>
+        <div class="qr-box"><img id="mobileQr" width="150" height="150" alt="QR mở app điện thoại"></div>
+        <a class="btn secondary" id="mobileLink" href="#" target="_blank" style="text-decoration:none; display:block; text-align:center; margin-top:8px;">Mở trên máy này &#8599;</a>
       </div>
 
       <div class="card">
@@ -394,6 +401,9 @@
       el('joinUrlText').textContent = admin.joinUrl;
       el('presentLink').href = baseUrl_ + '?page=present&code=' + admin.code;
       el('reportLink').href = baseUrl_ + '?page=report&session=' + encodeURIComponent(state.sessionId);
+      var mobileUrl = baseUrl_ + '?page=mobile';
+      el('mobileLink').href = mobileUrl;
+      el('mobileQr').src = qrImageUrl(mobileUrl, 200);
       renderPlayers(admin.players || []);
 
       state.lastQuestions = admin.questions;
@@ -779,6 +789,15 @@
     function onError(err) {
       showToast(err.message || String(err), true);
     }
+
+    // Đăng xuất: dừng vòng hỏi và xoá trạng thái, nếu không nó vẫn gọi bằng token đã huỷ.
+    window.onAuthSignedOut = function () {
+      if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+      state.sessionId = null;
+      state.hostToken = null;
+      el('dashboard').style.display = 'none';
+      el('createPanel').style.display = 'block';
+    };
 
     // ---------- init ----------
     requireAuth(function (user) {

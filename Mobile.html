@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Stylesheet'); ?>
+  <style>
+    /* ===== Giao diện điện thoại: giáo viên cầm máy đi quanh lớp, thao tác một tay ===== */
+    :root{
+      --m-bg:#121118; --m-card:#1c1b24; --m-card2:#232230; --m-line:#2e2c3c;
+      --m-text:#f0eef8; --m-muted:#8e8aa6;
+      --m-pri:#7c5cff; --m-pri-dim:#5b43c4;
+      --m-lav:#cdc3ff; --m-mint:#bfe8d8; --m-pink:#f8cfdd;
+      --m-good:#34d399; --m-warn:#fbbf24;
+    }
+    html,body{background:var(--m-bg);color:var(--m-text);margin:0;padding:0;
+      -webkit-text-size-adjust:100%;overscroll-behavior-y:none}
+    body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+    .wrap{max-width:560px;margin:0 auto;padding:0 16px}
+
+    .mhead{display:flex;align-items:center;gap:12px;padding:18px 0 14px}
+    .mlogo{width:34px;height:34px;flex-shrink:0;display:block}
+    .mlogo .lp-logo{width:100%;height:100%;display:block;border-radius:9px}
+    .mhead h1{flex:1;min-width:0;font-size:22px;margin:0;letter-spacing:-.02em;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .iconbtn{width:42px;height:42px;border-radius:50%;flex-shrink:0;border:none;
+      background:var(--m-card);color:var(--m-text);font-size:17px;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;
+      transition:background .15s ease,transform .1s ease}
+    .iconbtn:active{transform:scale(.92);background:var(--m-card2)}
+    .avatar{width:42px;height:42px;border-radius:50%;flex-shrink:0;display:flex;
+      align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#fff;
+      background:linear-gradient(135deg,var(--m-pri),#c56bf0)}
+
+    .chips{display:flex;gap:8px;overflow-x:auto;padding:0 0 14px;scrollbar-width:none}
+    .chips::-webkit-scrollbar{display:none}
+    .chip{flex-shrink:0;border:none;border-radius:999px;padding:10px 18px;font-size:13.5px;
+      font-weight:600;font-family:inherit;background:var(--m-card);color:var(--m-muted);
+      cursor:pointer;transition:background .15s ease,color .15s ease,transform .1s ease}
+    .chip:active{transform:scale(.95)}
+    .chip.on{background:var(--m-pri);color:#fff}
+
+    .card{background:var(--m-card);border-radius:20px;padding:16px;margin-bottom:12px}
+
+    /* --- thẻ phiên --- */
+    .scard{display:block;text-decoration:none;color:inherit;position:relative;overflow:hidden;
+      transition:transform .12s ease}
+    .scard:active{transform:scale(.985)}
+    .scard .top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+    .scard .code{font-family:"SF Mono",Menlo,monospace;font-size:12.5px;font-weight:700;
+      letter-spacing:.08em;color:var(--m-lav);background:rgba(124,92,255,.15);
+      padding:5px 10px;border-radius:8px}
+    .scard h3{font-size:16.5px;margin:0 0 4px;line-height:1.35;font-weight:700}
+    .scard .meta{font-size:12.5px;color:var(--m-muted)}
+    .live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--m-good);
+      margin-right:6px;animation:mblink 1.5s infinite}
+    @keyframes mblink{0%,100%{opacity:1}50%{opacity:.25}}
+    .badge{margin-left:auto;font-size:11.5px;font-weight:700;padding:5px 11px;border-radius:999px;flex-shrink:0}
+    .badge.live{background:rgba(52,211,153,.16);color:var(--m-good)}
+    .badge.done{background:rgba(255,255,255,.07);color:var(--m-muted)}
+
+    /* --- đầu trang điều khiển --- */
+    .runtop{background:linear-gradient(135deg,#2a2150,#1d1836);border-radius:22px;
+      padding:18px;margin-bottom:14px;display:flex;align-items:center;gap:16px}
+    .ring{width:92px;height:92px;flex-shrink:0;position:relative}
+    .ring svg{transform:rotate(-90deg)}
+    .ring .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+      justify-content:center;gap:1px}
+    .ring .mid b{font-size:21px;line-height:1}
+    .ring .mid span{font-size:10px;color:var(--m-muted);text-transform:uppercase;letter-spacing:.06em}
+    .runtop .info{flex:1;min-width:0}
+    .runtop .info b{display:block;font-size:16px;line-height:1.3;margin-bottom:7px}
+    .runtop .kv{font-size:12.5px;color:#bdb6e0;line-height:1.7}
+    .runtop .kv i{font-style:normal;color:#fff;font-weight:700}
+
+    /* --- thẻ câu hỏi --- */
+    .q{border-radius:18px;padding:15px;margin-bottom:11px;background:var(--m-card);
+      border:1.5px solid transparent;transition:border-color .2s ease,background .2s ease}
+    .q.current{background:linear-gradient(145deg,#2b2359,#241e47);border-color:var(--m-pri)}
+    .q .qtop{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
+    .q .num{width:28px;height:28px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;
+      justify-content:center;font-size:12.5px;font-weight:800;background:var(--m-card2);color:var(--m-muted)}
+    .q.current .num{background:var(--m-pri);color:#fff}
+    .q .qtext{flex:1;min-width:0;font-size:15px;font-weight:600;line-height:1.4}
+    .q .state{font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;flex-shrink:0}
+    .state.draft{background:rgba(251,191,36,.14);color:var(--m-warn)}
+    .state.open{background:rgba(52,211,153,.16);color:var(--m-good)}
+    .state.closed{background:rgba(255,255,255,.07);color:var(--m-muted)}
+
+    .q .count{font-size:13px;color:var(--m-muted);margin-bottom:11px}
+    .q .count b{color:var(--m-text);font-size:15px}
+
+    .mini{display:flex;gap:4px;margin-bottom:11px}
+    .mini span{flex:1;height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+    .mini i{display:block;height:100%;border-radius:99px;background:var(--m-lav);
+      transition:width .5s cubic-bezier(.22,.9,.3,1)}
+    .mini i.right{background:var(--m-good)}
+    .mini i.wrong{background:#f87171}
+
+    .btn-m{display:block;width:100%;border:none;border-radius:14px;padding:15px;font-size:15.5px;
+      font-weight:700;font-family:inherit;cursor:pointer;background:var(--m-pri);color:#fff;
+      transition:transform .1s ease,opacity .15s ease}
+    .btn-m:active{transform:scale(.975)}
+    .btn-m:disabled{opacity:.45;pointer-events:none}
+    .btn-m.ghost{background:var(--m-card2);color:var(--m-text)}
+    .btn-m.danger{background:rgba(230,73,63,.16);color:#ff9d96}
+
+    .hint{font-size:12.5px;color:var(--m-warn);background:rgba(251,191,36,.1);
+      border-radius:12px;padding:10px 13px;margin-bottom:12px;line-height:1.5}
+
+    /* --- thanh dưới cùng --- */
+    .tabs{position:fixed;left:50%;transform:translateX(-50%);
+      bottom:calc(14px + env(safe-area-inset-bottom));z-index:40;
+      display:flex;gap:6px;padding:7px;border-radius:999px;
+      background:rgba(28,27,36,.93);border:1px solid var(--m-line);
+      backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+      box-shadow:0 10px 30px rgba(0,0,0,.5)}
+    .tab{width:52px;height:52px;border-radius:50%;border:none;background:transparent;
+      color:var(--m-muted);font-size:19px;cursor:pointer;display:flex;align-items:center;
+      justify-content:center;text-decoration:none;transition:background .15s ease,color .15s ease,transform .1s ease}
+    .tab:active{transform:scale(.9)}
+    .tab.on{background:var(--m-pri);color:#fff}
+
+    .mempty{text-align:center;padding:44px 18px;color:var(--m-muted);font-size:14px;line-height:1.6}
+    .mempty .big{font-size:42px;margin-bottom:10px}
+
+    .toast{background:#2d2a44}
+    @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+  </style>
+</head>
+<body>
+  <div id="authGate" style="display:none;"></div>
+
+  <div id="appRoot" style="display:none;">
+    <!-- ===== Màn 1: chọn phiên ===== -->
+    <div id="viewList" class="wrap">
+      <div class="mhead">
+        <span class="mlogo"><?!= include('Logo'); ?></span>
+        <h1>Phiên bình chọn</h1>
+        <div class="avatar" id="av">?</div>
+      </div>
+      <div class="chips">
+        <button class="chip on" data-f="active" onclick="setFilter('active')">Đang diễn ra</button>
+        <button class="chip" data-f="closed" onclick="setFilter('closed')">Đã kết thúc</button>
+        <button class="chip" data-f="all" onclick="setFilter('all')">Tất cả</button>
+      </div>
+      <div id="sessionList"><div class="mempty"><div class="spinner"></div></div></div>
+    </div>
+
+    <!-- ===== Màn 2: điều khiển phiên ===== -->
+    <div id="viewRun" class="wrap" style="display:none;">
+      <div class="mhead">
+        <button class="iconbtn" onclick="backToList()">←</button>
+        <h1 id="runTitle">—</h1>
+        <button class="iconbtn" id="btnRefresh" onclick="refresh(true)">⟳</button>
+      </div>
+
+      <div class="runtop">
+        <div class="ring">
+          <svg width="92" height="92" viewBox="0 0 92 92">
+            <circle cx="46" cy="46" r="38" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>
+            <circle id="ringArc" cx="46" cy="46" r="38" fill="none" stroke="#a78bfa" stroke-width="9"
+                    stroke-linecap="round" stroke-dasharray="239" stroke-dashoffset="239"
+                    style="transition:stroke-dashoffset .6s cubic-bezier(.22,.9,.3,1)"/>
+          </svg>
+          <div class="mid"><b id="ringNum">0/0</b><span>đã chốt</span></div>
+        </div>
+        <div class="info">
+          <b id="runCode">—</b>
+          <div class="kv">
+            <i id="runPlayers">0</i> người trong phòng<br>
+            <i id="runOpen">—</i>
+          </div>
+        </div>
+      </div>
+
+      <div id="runHint"></div>
+      <div id="questionList"></div>
+
+      <button class="btn-m danger" id="btnEnd" style="margin:18px 0 10px;" onclick="endSession()">
+        Kết thúc phiên
+      </button>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs" style="display:none;">
+    <button class="tab on" id="tabList" onclick="backToList()" title="Phiên">⌂</button>
+    <button class="tab" id="tabRun" onclick="goRun()" title="Điều khiển">▶</button>
+    <a class="tab" id="tabReport" href="#" target="_blank" title="Bảng điểm">📊</a>
+    <a class="tab" id="tabDash" href="#" title="Dashboard">▦</a>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    var baseUrl_ = <?!= JSON.stringify(baseUrl) ?>;
+    <?!= include('Utils'); ?>
+    <?!= include('Auth'); ?>
+
+    function el(id) { return document.getElementById(id); }
+
+    var M = { filter: 'active', sessions: [], sessionId: null, admin: null, timer: null };
+
+    function initials(n) {
+      var p = String(n).trim().split(/\s+/);
+      return (p[p.length - 1] || '?').charAt(0).toUpperCase();
+    }
+
+    window.onAuthSignedOut = function () {
+      stopTimer();
+      M.sessionId = null;
+      M.admin = null;
+      el('viewRun').style.display = 'none';
+      el('viewList').style.display = 'block';
+      el('tabs').style.display = 'none';
+    };
+
+    requireAuth(function (user) {
+      el('av').textContent = initials(user.name);
+      el('tabs').style.display = 'flex';
+      el('tabDash').href = baseUrl_ + '?page=dashboard';
+      loadSessions();
+    });
+
+    // ---------- màn 1 ----------
+    function loadSessions() {
+      google.script.run
+        .withSuccessHandler(function (list) { M.sessions = list; renderSessions(); })
+        .withFailureHandler(onErr)
+        .listSessions(getAuthToken());
+    }
+
+    function setFilter(f) {
+      M.filter = f;
+      Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (c) {
+        c.className = 'chip' + (c.getAttribute('data-f') === f ? ' on' : '');
+      });
+      renderSessions();
+    }
+
+    function renderSessions() {
+      var list = M.sessions.filter(function (s) {
+        return M.filter === 'all' || s.status === M.filter;
+      });
+
+      el('sessionList').innerHTML = list.length
+        ? list.map(function (s) {
+            var live = s.status === 'active';
+            return '<a class="card scard" href="#" onclick="openSession(\'' + s.sessionId + '\');return false;">' +
+              '<div class="top"><span class="code">' + escapeHtml(s.code) + '</span>' +
+              '<span class="badge ' + (live ? 'live' : 'done') + '">' +
+              (live ? '<span class="live-dot"></span>Đang chạy' : 'Đã xong') + '</span></div>' +
+              '<h3>' + escapeHtml(s.title) + '</h3>' +
+              '<div class="meta">' + formatDateVN(s.createdAt) + ' · ' + s.questionCount + ' câu hỏi' +
+              (s.ownerName && !s.isMine ? ' · ' + escapeHtml(s.ownerName) : '') + '</div></a>';
+          }).join('')
+        : '<div class="mempty"><div class="big">🗳️</div>' +
+          (M.filter === 'active'
+            ? 'Chưa có phiên nào đang diễn ra.<br>Tạo phiên trên máy tính rồi quay lại đây để điều khiển.'
+            : 'Không có phiên nào.') + '</div>';
+    }
+
+    // ---------- màn 2 ----------
+    function openSession(id) {
+      M.sessionId = id;
+      el('tabReport').href = baseUrl_ + '?page=report&session=' + encodeURIComponent(id);
+      el('viewList').style.display = 'none';
+      el('viewRun').style.display = 'block';
+      el('tabList').className = 'tab';
+      el('tabRun').className = 'tab on';
+      el('questionList').innerHTML = '<div class="mempty"><div class="spinner"></div></div>';
+      window.scrollTo(0, 0);
+      refresh();
+    }
+
+    function goRun() {
+      if (M.sessionId) openSession(M.sessionId);
+      else showToast('Hãy chọn một phiên trước', true);
+    }
+
+    function backToList() {
+      stopTimer();
+      M.sessionId = null;
+      el('viewRun').style.display = 'none';
+      el('viewList').style.display = 'block';
+      el('tabRun').className = 'tab';
+      el('tabList').className = 'tab on';
+      loadSessions();
+    }
+
+    function stopTimer() {
+      if (M.timer) { clearInterval(M.timer); M.timer = null; }
+    }
+
+    function refresh(manual) {
+      if (!M.sessionId) return;
+      if (manual) el('btnRefresh').style.opacity = '.4';
+      google.script.run
+        .withSuccessHandler(function (a) {
+          el('btnRefresh').style.opacity = '';
+          onAdmin(a);
+        })
+        .withFailureHandler(function (e) { el('btnRefresh').style.opacity = ''; onErr(e); })
+        .getSessionAdmin(M.sessionId, getAuthToken());
+    }
+
+    function onAdmin(a) {
+      M.admin = a;
+      el('runTitle').textContent = a.title;
+      el('runCode').textContent = 'Mã phòng ' + a.code;
+      el('runPlayers').textContent = a.playerCount;
+
+      var qs = a.questions || [];
+      var closedCount = qs.filter(function (q) { return q.status === 'closed'; }).length;
+      var current = qs.filter(function (q) { return q.questionId === a.currentQuestionId; })[0];
+
+      // Phiên đã kết thúc thì không còn chiếu gì cho học viên, dù CurrentQuestionId vẫn còn trỏ vào câu cuối.
+      el('runOpen').textContent = a.status !== 'active'
+        ? 'Phiên đã kết thúc'
+        : (current ? 'Đang chiếu câu ' + (qs.indexOf(current) + 1) : 'Chưa mở câu nào');
+
+      // vòng tiến độ
+      var pct = qs.length ? closedCount / qs.length : 0;
+      el('ringArc').setAttribute('stroke-dashoffset', (239 * (1 - pct)).toFixed(1));
+      el('ringNum').textContent = closedCount + '/' + qs.length;
+
+      // câu còn mở nhưng không còn chiếu — dễ bị quên
+      var strays = qs.filter(function (q) {
+        return q.status === 'open' && q.questionId !== a.currentQuestionId;
+      });
+      el('runHint').innerHTML = strays.length
+        ? '<div class="hint">Có ' + strays.length + ' câu vẫn ở trạng thái “đang mở” nhưng không còn chiếu ' +
+          'cho học viên. Mở câu mới không tự đóng câu cũ — nên đóng lại cho gọn.</div>'
+        : '';
+
+      el('btnEnd').style.display = a.status === 'active' ? '' : 'none';
+      renderQuestions(qs, a);
+
+      stopTimer();
+      if (a.status === 'active') M.timer = setInterval(refresh, 3000);
+    }
+
+    function renderQuestions(qs, a) {
+      if (!qs.length) {
+        el('questionList').innerHTML = '<div class="mempty"><div class="big">📝</div>' +
+          'Phiên này chưa có câu hỏi nào.<br>Soạn câu hỏi trên máy tính rồi quay lại.</div>';
+        return;
+      }
+
+      el('questionList').innerHTML = qs.map(function (q, i) {
+        var isCurrent = q.questionId === a.currentQuestionId;
+        var stateTxt = q.status === 'open' ? 'Đang mở' : (q.status === 'closed' ? 'Đã đóng' : 'Nháp');
+
+        // thanh tỉ lệ thu nhỏ: chỉ tô xanh/đỏ sau khi đã chốt
+        var bars = q.options.map(function (opt, j) {
+          var pct = q.total ? Math.round(((q.counts[j] || 0) / q.total) * 100) : 0;
+          var cls = (q.status === 'closed' && q.correct && q.correct.length)
+            ? (q.correct.indexOf(j) !== -1 ? ' right' : ' wrong') : '';
+          return '<span><i class="' + cls.trim() + '" style="width:' + pct + '%"></i></span>';
+        }).join('');
+
+        var act = '';
+        if (a.status === 'active') {
+          if (q.status === 'open') {
+            act = '<button class="btn-m" onclick="doClose(\'' + q.questionId + '\')">Đóng bình chọn</button>';
+          } else {
+            act = '<button class="btn-m ' + (q.status === 'closed' ? 'ghost' : '') + '" ' +
+                  'onclick="doOpen(\'' + q.questionId + '\')">' +
+                  (q.status === 'closed' ? 'Mở lại' : 'Mở bình chọn') + '</button>';
+          }
+        }
+
+        return '<div class="q' + (isCurrent ? ' current' : '') + '">' +
+          '<div class="qtop"><span class="num">' + (i + 1) + '</span>' +
+          '<span class="qtext">' + escapeHtml(q.text) + '</span>' +
+          '<span class="state ' + q.status + '">' + stateTxt + '</span></div>' +
+          '<div class="count"><b>' + q.total + '</b> / ' + a.playerCount + ' người đã trả lời</div>' +
+          '<div class="mini">' + bars + '</div>' + act + '</div>';
+      }).join('');
+    }
+
+    // ---------- hành động ----------
+    function doOpen(qid) {
+      busyAll(true);
+      google.script.run.withSuccessHandler(function (a) { busyAll(false); onAdmin(a); showToast('Đã mở bình chọn'); })
+        .withFailureHandler(function (e) { busyAll(false); onErr(e); })
+        .openQuestion(M.sessionId, getAuthToken(), qid);
+    }
+
+    function doClose(qid) {
+      busyAll(true);
+      google.script.run.withSuccessHandler(function (a) { busyAll(false); onAdmin(a); showToast('Đã đóng — kết quả hiện lên màn chiếu'); })
+        .withFailureHandler(function (e) { busyAll(false); onErr(e); })
+        .closeQuestion(M.sessionId, getAuthToken(), qid);
+    }
+
+    function endSession() {
+      if (!confirm('Kết thúc phiên này? Học viên sẽ không trả lời thêm được.')) return;
+      busyAll(true);
+      google.script.run.withSuccessHandler(function (a) { busyAll(false); onAdmin(a); showToast('Đã kết thúc phiên'); })
+        .withFailureHandler(function (e) { busyAll(false); onErr(e); })
+        .closeSession(M.sessionId, getAuthToken());
+    }
+
+    /** Khoá hết nút trong lúc chờ server, tránh bấm hai lần khi mạng chậm. */
+    function busyAll(on) {
+      Array.prototype.forEach.call(document.querySelectorAll('#viewRun .btn-m'), function (b) {
+        b.disabled = !!on;
+      });
+    }
+
+    function onErr(e) { showToast(e.message || String(e), true); }
+  </script>
+</body>
+</html>

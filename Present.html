@@ -126,127 +126,74 @@
 
     /* ---------- Quả cầu bình chọn ---------- */
 
-    .sphere-stage {
+    /* ===== Chòm sao toả tia: tâm là câu hỏi, mỗi chấm là một học viên đã trả lời ===== */
+    .constel {
       position: relative;
       width: 100%;
-      max-width: 520px;
-      height: 46vh;
-      min-height: 260px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      max-width: 1000px;
+      height: 58vh;
+      min-height: 320px;
+      margin: 0 auto;
+    }
+    .constel svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+    .c-ring { fill: none; stroke: rgba(120,170,255,.28); stroke-width: 1.6; stroke-dasharray: 2 13; }
+    .c-star { fill: rgba(190,215,255,.5); }
+
+    .c-spoke {
+      stroke: rgba(150,190,255,.34);
+      stroke-width: 1.4;
+      stroke-linecap: round;
+    }
+    .c-spoke.right { stroke: rgba(74,222,128,.42); }
+    .c-spoke.wrong { stroke: rgba(248,113,113,.40); }
+
+    .c-dot { fill: #dce9ff; }
+    .c-dot.right { fill: #4ade80; }
+    .c-dot.wrong { fill: #f87171; }
+
+    .c-hub { fill: #fff; }
+    .c-hubtext {
+      fill: #0b1020; font-weight: 800; text-anchor: middle; dominant-baseline: central;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .c-hublabel {
+      fill: rgba(255,255,255,.55); text-anchor: middle; dominant-baseline: central;
+      font-size: 21px; letter-spacing: .14em; text-transform: uppercase;
     }
 
-    .ripple-layer {
-      position: absolute;
-      top: 0; left: 0; right: 0; bottom: 0;
-      pointer-events: none;
+    /* Chấm mới bay ra từ tâm rồi nảy nhẹ một nhịp */
+    @keyframes c-in {
+      0%   { transform: scale(.15); opacity: 0; }
+      70%  { transform: scale(1.35); opacity: 1; }
+      100% { transform: scale(1);    opacity: 1; }
+    }
+    .c-dot { transform-box: fill-box; transform-origin: center; transition: fill .45s ease; }
+    .c-dot.fresh { animation: c-in .6s cubic-bezier(.22,1.1,.36,1) both; }
+    .c-spoke { transition: stroke .45s ease; }
+
+    @keyframes c-breathe { 0%,100% { r: 46; } 50% { r: 50; } }
+    .c-hub.waiting { animation: c-breathe 2.8s ease-in-out infinite; }
+
+    /* Luồng sao toả ra liên tục trong lúc câu hỏi còn mở.
+       Mỗi hạt là một phần tử có sẵn, chạy bằng animation CSS với độ trễ âm lệch nhau,
+       nên dòng sao liền mạch ngay từ giây đầu mà không cần vòng lặp JS nào. */
+    @keyframes c-ray {
+      0%   { opacity: 0;   transform: rotate(var(--a)) translateX(54px)  scale(.35); }
+      10%  { opacity: .85; }
+      70%  { opacity: .55; }
+      100% { opacity: 0;   transform: rotate(var(--a)) translateX(var(--far)) scale(1.15); }
+    }
+    .c-ray {
+      fill: #cfe2ff;
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: c-ray var(--dur) linear var(--delay) infinite;
     }
 
-    /* Lớp riêng cho hiệu ứng bồng bềnh để không xung đột transform với hiệu ứng "pop" */
-    .sphere-float {
-      animation: float 4s ease-in-out infinite;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    @keyframes float {
-      0%, 100% { transform: translateY(0px); }
-      50%      { transform: translateY(-12px); }
-    }
-
-    .sphere {
-      width: 140px;
-      height: 140px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      background: radial-gradient(circle at 30% 30%, #38bdf8, #0369a1);
-      box-shadow: 0 0 40px rgba(56, 189, 248, 0.55), inset -14px -14px 34px rgba(0,0,0,0.45);
-      /* Độ đàn hồi khi phóng to — giống bong bóng nước thật */
-      transition: width .6s cubic-bezier(0.175, 0.885, 0.32, 1.275),
-                  height .6s cubic-bezier(0.175, 0.885, 0.32, 1.275),
-                  background .6s ease,
-                  box-shadow .6s ease;
-    }
-    /* Ánh sáng gợn trên bề mặt quả cầu */
-    .sphere::after {
-      content: '';
-      position: absolute;
-      width: 90%;
-      height: 90%;
-      top: 5%;
-      left: 5%;
-      border-radius: 50%;
-      background: linear-gradient(transparent, rgba(255,255,255,0.12));
-      pointer-events: none;
-    }
-
-    .sphere.tier1 {
-      background: radial-gradient(circle at 30% 30%, #a78bfa, #6d28d9);
-      box-shadow: 0 0 50px rgba(167, 139, 250, 0.6), inset -14px -14px 34px rgba(0,0,0,0.45);
-    }
-    .sphere.tier2 {
-      background: radial-gradient(circle at 30% 30%, #fb7185, #be123c);
-      box-shadow: 0 0 65px rgba(244, 63, 94, 0.75), inset -14px -14px 34px rgba(0,0,0,0.45);
-    }
-
-    /* Nhịp "thở" khi chưa ai trả lời */
-    .sphere.idle { animation: breathe 2.6s ease-in-out infinite; }
-    @keyframes breathe {
-      0%, 100% { transform: scale(1); }
-      50%      { transform: scale(1.04); }
-    }
-
-    /* Nảy nhẹ mỗi khi có thêm người trả lời */
-    .sphere.pop { animation: pop .55s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
-    @keyframes pop {
-      0%   { transform: scale(1); }
-      35%  { transform: scale(1.12); }
-      100% { transform: scale(1); }
-    }
-
-    .sphere-inner {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      line-height: 1;
-      z-index: 1;
-    }
-    .sphere-count {
-      font-size: 3rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      text-shadow: 0 2px 12px rgba(0,0,0,0.35);
-      transition: font-size .6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    }
-    .sphere-label {
-      margin-top: 6px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.14em;
-      color: rgba(255,255,255,0.75);
-    }
-
-    /* Gợn sóng lan ra mỗi khi có người bấm trả lời */
-    .ripple {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      border-radius: 50%;
-      border: 3px solid rgba(255,255,255,0.5);
-      transform: translate(-50%, -50%) scale(1);
-      opacity: 0.65;
-      pointer-events: none;
-      animation: ripple 1.5s ease-out forwards;
-    }
-    @keyframes ripple {
-      to { transform: translate(-50%, -50%) scale(2.1); opacity: 0; }
-    }
+    /* Vòng xung bắn ra mỗi khi có người vừa trả lời */
+    @keyframes c-pulse { from { r: 52; opacity: .5; } to { r: 300; opacity: 0; } }
+    .c-pulse { fill: none; stroke: rgba(160,200,255,.55); stroke-width: 2; animation: c-pulse 1.5s ease-out forwards; }
 
     .name-chips {
       display: flex;
@@ -273,7 +220,7 @@
     }
 
     /* Khi bật hiện kết quả trực tiếp: thu gọn quả cầu để mọi thứ vừa một màn hình */
-    #stageLive.compact .sphere-stage { height: 26vh; min-height: 170px; }
+    #stageLive.compact .constel { height: 26vh; min-height: 170px; }
     #stageLive.compact .name-chips { display: none; }
     #stageLive.compact .present-title { margin-bottom: 10px; font-size: clamp(20px, 2.4vw, 30px); }
     #stageLive.compact .present-total { margin-top: 10px; font-size: 15px; }
@@ -357,7 +304,8 @@
     @keyframes pspin { to { transform: rotate(360deg); } }
 
     @media (prefers-reduced-motion: reduce) {
-      .sphere-float, .sphere.idle, .sphere.pop, .ripple, .name-chip { animation: none; }
+      .c-dot.fresh, .c-hub.waiting, .c-pulse, .c-ray, .name-chip { animation: none; }
+      .c-ray { opacity: 0; }
     }
   </style>
 </head>
@@ -380,17 +328,7 @@
       <span class="present-pill open">Đang mở bình chọn</span>
       <h1 class="present-title" id="liveTitle"></h1>
 
-      <div class="sphere-stage">
-        <div class="ripple-layer" id="rippleLayer"></div>
-        <div class="sphere-float">
-          <div class="sphere idle" id="voteSphere">
-            <div class="sphere-inner">
-              <span class="sphere-count" id="sphereCount">0</span>
-              <span class="sphere-label">đã trả lời</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div class="constel" id="constelLive"></div>
 
       <div class="present-total" id="liveTotal"></div>
       <div class="name-chips" id="nameChips"></div>
@@ -401,6 +339,7 @@
     <div class="stage" id="stageResults" style="display:none;">
       <span class="present-pill closed">Kết quả</span>
       <h1 class="present-title" id="resTitle"></h1>
+      <div class="constel" id="constelRes" style="height:30vh; min-height:190px; margin-bottom:10px;"></div>
       <div class="present-bars" id="resBars"></div>
       <div class="present-others" id="resOthers"></div>
       <div class="present-total" id="resTotal"></div>
@@ -413,9 +352,8 @@
     var code = <?!= JSON.stringify(prefillCode || '') ?>;
 
     // Mốc để tính tỉ lệ phóng to quả cầu khi phòng chưa có ai đăng ký tên.
-    var FALLBACK_MAX_PLAYERS = 50;
 
-    var sphere = { questionId: null, count: -1, maxExpected: FALLBACK_MAX_PLAYERS };
+    var liveQid = null;
     var revealLive = localStorage.getItem('livepoll_present_reveal') === '1';
 
     function el(id) { return document.getElementById(id); }
@@ -514,68 +452,159 @@
       el('stageLive').className = 'stage' + (revealLive ? ' compact' : '');
     }
 
-    // ---------- Quả cầu ----------
+    // ---------- Chòm sao toả tia ----------
+    // Tâm là câu hỏi, mỗi chấm quanh tâm là một học viên đã trả lời.
+    // Vị trí chấm tính theo chỉ số nên cố định qua các nhịp poll — chấm cũ không nhảy chỗ,
+    // chỉ chấm mới bật ra. Khi chốt câu hỏi, chấm đổi màu xanh/đỏ theo đúng/sai.
 
-    function sphereSizes() {
-      // Ở chế độ hiện kết quả trực tiếp, quả cầu nhỏ lại để nhường chỗ cho biểu đồ.
-      var maxSize = revealLive
-        ? Math.max(130, Math.min(220, Math.round(window.innerHeight * 0.20)))
-        : Math.max(200, Math.min(400, Math.round(window.innerHeight * 0.36)));
-      return { base: Math.round(maxSize * 0.36), max: maxSize };
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    var C_CX = 500, C_CY = 500;
+    var constelUid = 0;
+
+    /** Số giả ngẫu nhiên lặp lại được, để bố cục ổn định giữa các lần vẽ. */
+    function cRand(i, salt) {
+      var x = Math.sin((i + 1) * 127.1 + salt * 311.7) * 43758.5453;
+      return x - Math.floor(x);
+    }
+
+    /** Vị trí chấm thứ i. Dùng góc vàng để các tia rải đều, không chồng lên nhau. */
+    function cDotPos(i) {
+      var angle = i * 2.399963229728653 + cRand(i, 3) * 0.2;
+      var radius = 196 + (i % 5) * 44 + cRand(i, 7) * 30;
+      return { x: C_CX + Math.cos(angle) * radius, y: C_CY + Math.sin(angle) * radius };
+    }
+
+    /** Các hạt sao bay ra từ tâm. Hướng, tốc độ và quãng đường cố định theo chỉ số. */
+    function cRaysSvg(n) {
+      var out = '';
+      for (var i = 0; i < n; i++) {
+        var angle = (360 / n) * i + cRand(i, 29) * 9;
+        var dur = (4.2 + cRand(i, 31) * 3.4).toFixed(2);
+        var delay = (-cRand(i, 37) * dur).toFixed(2);
+        var far = (330 + cRand(i, 41) * 150).toFixed(0);
+        var r = (1.3 + cRand(i, 43) * 2.3).toFixed(1);
+        out += '<circle class="c-ray" cx="500" cy="500" r="' + r + '" style="' +
+               '--a:' + angle.toFixed(1) + 'deg;--dur:' + dur + 's;--delay:' + delay + 's;--far:' + far + 'px"/>';
+      }
+      return out;
+    }
+
+    function cInit(box, withRays) {
+      var uid = 'c' + (++constelUid);
+      var stars = '';
+      for (var i = 0; i < 90; i++) {
+        var a = cRand(i, 11) * Math.PI * 2;
+        var r = 70 + cRand(i, 13) * 420;
+        stars += '<circle class="c-star" cx="' + (C_CX + Math.cos(a) * r).toFixed(1) +
+                 '" cy="' + (C_CY + Math.sin(a) * r).toFixed(1) +
+                 '" r="' + (0.9 + cRand(i, 17) * 1.9).toFixed(1) +
+                 '" opacity="' + (0.2 + cRand(i, 19) * 0.55).toFixed(2) + '"/>';
+      }
+
+      box.innerHTML =
+        '<svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet">' +
+          '<defs>' +
+            '<radialGradient id="' + uid + 'g">' +
+              '<stop offset="0%" stop-color="#4a7bff" stop-opacity=".26"/>' +
+              '<stop offset="100%" stop-color="#4a7bff" stop-opacity="0"/>' +
+            '</radialGradient>' +
+            '<filter id="' + uid + 'b" x="-80%" y="-80%" width="260%" height="260%">' +
+              '<feGaussianBlur stdDeviation="11"/></filter>' +
+          '</defs>' +
+          '<circle cx="500" cy="500" r="470" fill="url(#' + uid + 'g)"/>' +
+          '<g>' + stars + '</g>' +
+          '<circle class="c-ring" cx="500" cy="500" r="392"/>' +
+          '<g class="c-rays">' + (withRays ? cRaysSvg(26) : '') + '</g>' +
+          '<g class="c-pulses"></g>' +
+          '<g class="c-spokes"></g>' +
+          '<g class="c-nodes"></g>' +
+          '<circle class="c-hub waiting" cx="500" cy="500" r="48" filter="url(#' + uid + 'b)" opacity=".8"/>' +
+          '<circle class="c-hub c-hub-main" cx="500" cy="500" r="48"/>' +
+          '<text class="c-hubtext" x="500" y="500" font-size="42">0</text>' +
+          '<text class="c-hublabel" x="500" y="572">đã trả lời</text>' +
+        '</svg>';
+
+      box._c = { qid: null, drawn: 0, reveal: null };
+    }
+
+    function cPulse(box) {
+      if (!motionOK()) return;
+      var layer = box.querySelector('.c-pulses');
+      if (!layer) return;
+      var ring = document.createElementNS(SVG_NS, 'circle');
+      ring.setAttribute('class', 'c-pulse');
+      ring.setAttribute('cx', C_CX);
+      ring.setAttribute('cy', C_CY);
+      layer.appendChild(ring);
+      setTimeout(function () { if (ring.parentNode) ring.parentNode.removeChild(ring); }, 1600);
+    }
+
+    function motionOK() {
+      try { return !window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+      catch (e) { return true; }
     }
 
     /**
-     * Cập nhật quả cầu: kích thước tỉ lệ thuận với số người đã trả lời,
-     * đổi màu khi phòng sôi động, và bắn gợn sóng mỗi lần có người mới trả lời.
+     * @param {object} o  qid, count, label, reveal (true khi đã chốt), rightCount
      */
-    function updateSphere(count, maxExpectedPlayers) {
-      var node = el('voteSphere');
-      var sizes = sphereSizes();
-      var maxExpected = Math.max(1, maxExpectedPlayers || FALLBACK_MAX_PLAYERS);
-      sphere.maxExpected = maxExpected;
-
-      var ratio = count / maxExpected;
-      if (ratio > 1) ratio = 1;
-
-      var newSize = Math.round(sizes.base + (sizes.max - sizes.base) * ratio);
-
-      el('sphereCount').textContent = count;
-      el('sphereCount').style.fontSize = (2.2 + ratio * 2.6).toFixed(2) + 'rem';
-      node.style.width = newSize + 'px';
-      node.style.height = newSize + 'px';
-
-      // Ba nấc màu: xanh (khởi động) → tím (đang sôi) → hồng đỏ (gần đủ phòng)
-      var tier = ratio > 0.7 ? 'tier2' : (ratio > 0.35 ? 'tier1' : '');
-      node.className = 'sphere' + (tier ? ' ' + tier : '') + (count === 0 ? ' idle' : '');
-
-      if (count > sphere.count && sphere.count >= 0) {
-        spawnRipple(newSize, count - sphere.count);
-        popSphere(node);
+    function cUpdate(box, o) {
+      if (!box) return;
+      if (!box._c || box._c.qid !== o.qid) {
+        cInit(box, !!o.rays);
+        box._c.qid = o.qid;
       }
-      sphere.count = count;
-    }
+      var st = box._c;
+      var nodes = box.querySelector('.c-nodes');
+      var spokes = box.querySelector('.c-spokes');
+      var count = Math.max(0, o.count | 0);
 
-    function popSphere(node) {
-      node.classList.remove('pop');
-      void node.offsetWidth; // ép trình duyệt khởi động lại animation
-      node.classList.add('pop');
-    }
-
-    function spawnRipple(size, times) {
-      var layer = el('rippleLayer');
-      var n = Math.min(times || 1, 3);
-      for (var i = 0; i < n; i++) {
-        (function (delay) {
-          setTimeout(function () {
-            var r = document.createElement('div');
-            r.className = 'ripple';
-            r.style.width = size + 'px';
-            r.style.height = size + 'px';
-            layer.appendChild(r);
-            setTimeout(function () { if (r.parentNode) r.parentNode.removeChild(r); }, 1600);
-          }, delay);
-        })(i * 180);
+      // Bớt người (mở lại câu hỏi, xoá phiếu) thì dựng lại cho khớp.
+      if (count < st.drawn) {
+        nodes.innerHTML = ''; spokes.innerHTML = ''; st.drawn = 0; st.reveal = null;
       }
+
+      for (var i = st.drawn; i < count; i++) {
+        var p = cDotPos(i);
+        var line = document.createElementNS(SVG_NS, 'line');
+        line.setAttribute('class', 'c-spoke');
+        line.setAttribute('x1', C_CX); line.setAttribute('y1', C_CY);
+        line.setAttribute('x2', p.x.toFixed(1)); line.setAttribute('y2', p.y.toFixed(1));
+        spokes.appendChild(line);
+
+        var dot = document.createElementNS(SVG_NS, 'circle');
+        dot.setAttribute('class', 'c-dot' + (st.drawn > 0 && motionOK() ? ' fresh' : ''));
+        dot.setAttribute('cx', p.x.toFixed(1)); dot.setAttribute('cy', p.y.toFixed(1));
+        dot.setAttribute('r', (10 + cRand(i, 23) * 5).toFixed(1));
+        nodes.appendChild(dot);
+      }
+      if (count > st.drawn) cPulse(box);
+      st.drawn = count;
+
+      // Màu đúng/sai chỉ tô sau khi chốt câu hỏi.
+      var revealKey = o.reveal ? 'r' + o.rightCount : 'n';
+      if (st.reveal !== revealKey) {
+        st.reveal = revealKey;
+        var ds = nodes.childNodes, ls = spokes.childNodes;
+        for (var j = 0; j < ds.length; j++) {
+          var cls = '';
+          if (o.reveal && o.rightCount !== null && o.rightCount !== undefined) {
+            cls = j < o.rightCount ? ' right' : ' wrong';
+          }
+          ds[j].setAttribute('class', 'c-dot' + cls);
+          if (ls[j]) ls[j].setAttribute('class', 'c-spoke' + cls);
+        }
+      }
+
+      var hub = box.querySelector('.c-hub.waiting');
+      if (hub) hub.setAttribute('class', 'c-hub' + (count === 0 ? ' waiting' : ''));
+
+      var txt = box.querySelector('.c-hubtext');
+      if (txt) {
+        txt.textContent = count;
+        txt.setAttribute('font-size', count > 99 ? 34 : 42);
+      }
+      var lab = box.querySelector('.c-hublabel');
+      if (lab) lab.textContent = o.label || 'đã trả lời';
     }
 
     // ---------- Render ----------
@@ -609,8 +638,7 @@
         document.querySelector('#stageWaiting .present-spinner').style.display = 'block';
         el('waitingText').textContent = 'Đang chờ câu hỏi tiếp theo...';
         setStage('stageWaiting');
-        sphere.questionId = null;
-        sphere.count = -1;
+        liveQid = null;
         return;
       }
 
@@ -620,24 +648,39 @@
         el('resOthers').innerHTML = othersHtml(q);
         el('resTotal').innerHTML = correctSummary(q);
         setStage('stageResults');
-        sphere.questionId = null;
-        sphere.count = -1;
+
+        // Chòm sao thu gọn phía trên biểu đồ: chấm xanh là trả lời đúng, đỏ là sai.
+        var graded = q.hasCorrect && q.rightCount !== null && q.rightCount !== undefined;
+        el('constelRes').style.display = q.total ? '' : 'none';
+        if (q.total) {
+          cUpdate(el('constelRes'), {
+            qid: 'res-' + q.questionId,
+            count: q.total,
+            reveal: graded,
+            rightCount: graded ? q.rightCount : null,
+            label: graded ? q.rightCount + '/' + q.total + ' đúng' : 'đã trả lời'
+          });
+        }
+        liveQid = null;
         return;
       }
 
-      // Câu hỏi đang mở — quả cầu chạy
+      // Câu hỏi đang mở — chòm sao lớn dần theo số người trả lời
       el('liveTitle').textContent = q.text;
 
-      if (q.questionId !== sphere.questionId) {
-        // Câu hỏi mới: đưa quả cầu về trạng thái ban đầu, không bắn gợn sóng.
-        sphere.questionId = q.questionId;
-        sphere.count = -1;
+      if (q.questionId !== liveQid) {
+        liveQid = q.questionId;
         el('nameChips').innerHTML = '';
       }
 
-      var maxExpected = session.playerCount || FALLBACK_MAX_PLAYERS;
       setStage('stageLive');
-      updateSphere(q.total || 0, maxExpected);
+      cUpdate(el('constelLive'), {
+        qid: q.questionId,
+        count: q.total || 0,
+        reveal: false,
+        rays: true,              // luồng sao chỉ chạy khi còn đang nhận câu trả lời
+        label: 'đã trả lời'
+      });
 
       el('liveTotal').textContent = session.playerCount
         ? q.total + ' / ' + session.playerCount + ' người chơi đã trả lời'
@@ -673,14 +716,6 @@
       if (!code) return;
       google.script.run.withSuccessHandler(renderPresent).withFailureHandler(function () {}).getSessionPublic(code);
     }
-
-    window.addEventListener('resize', function () {
-      if (sphere.questionId && sphere.count >= 0) {
-        var current = sphere.count;
-        sphere.count = -1;
-        updateSphere(current, sphere.maxExpected);
-      }
-    });
 
     syncRevealToggle();
     poll();

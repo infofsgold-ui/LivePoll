@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Stylesheet'); ?>
+  <style>
+    /* ===== Dashboard: nền tối riêng, không dùng chung bảng màu sáng của các trang kia ===== */
+    :root{
+      --d-bg:#0b0a14; --d-panel:#151325; --d-panel2:#1b1930; --d-line:#272342;
+      --d-text:#eceaf7; --d-muted:#8d88ae;
+      --d-accent:#7c5cff; --d-accent2:#c56bf0;
+      --d-good:#34d399; --d-warn:#fbbf24; --d-bad:#f87171;
+    }
+    html,body{background:var(--d-bg);color:var(--d-text)}
+    body{min-height:100vh}
+
+    .shell{display:flex;min-height:100vh}
+
+    /* --- sidebar --- */
+    .side{
+      width:216px;flex-shrink:0;padding:22px 14px;
+      background:linear-gradient(180deg,#141226 0%,#191430 55%,#120f22 100%);
+      border-right:1px solid var(--d-line);display:flex;flex-direction:column;gap:6px;
+    }
+    .side .logo{display:flex;flex-direction:column;align-items:center;gap:9px;margin-bottom:26px}
+    .side .logo .mark{
+      width:52px;height:52px;border-radius:15px;overflow:hidden;
+      box-shadow:0 6px 20px rgba(124,92,255,.35)}
+    .side .logo .mark .lp-logo{width:100%;height:100%;display:block}
+    .side .logo b{font-size:14px;letter-spacing:.01em}
+    .nav{display:flex;align-items:center;gap:11px;padding:11px 13px;border-radius:10px;
+      color:var(--d-muted);text-decoration:none;font-size:14px;font-weight:600;
+      transition:background .16s ease,color .16s ease,transform .16s ease}
+    .nav:hover{background:rgba(255,255,255,.05);color:var(--d-text);transform:translateX(2px)}
+    .nav.on{color:#fff;background:linear-gradient(90deg,rgba(124,92,255,.30),rgba(124,92,255,.05));
+      box-shadow:inset 3px 0 0 var(--d-accent)}
+    .nav .ic{width:18px;text-align:center;font-size:15px}
+    .side .spacer{flex:1}
+    .side .newbtn{display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;
+      color:var(--d-muted);font-size:13px;font-weight:600;padding:14px 0}
+    .side .newbtn .plus{width:48px;height:48px;border-radius:14px;transform:rotate(45deg);
+      background:linear-gradient(135deg,var(--d-accent),var(--d-accent2));
+      display:flex;align-items:center;justify-content:center;
+      box-shadow:0 6px 20px rgba(124,92,255,.4);transition:transform .25s cubic-bezier(.22,.9,.3,1)}
+    .side .newbtn .plus span{transform:rotate(-45deg);font-size:24px;color:#fff;line-height:1}
+    .side .newbtn:hover .plus{transform:rotate(135deg)}
+
+    /* --- vùng chính --- */
+    .main{flex:1;min-width:0;padding:24px 26px 50px}
+    .mainhead{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:20px}
+    .mainhead h1{font-size:26px;margin:0;letter-spacing:-.02em}
+    .who{display:flex;align-items:center;gap:10px;font-size:14px}
+    .who .av{width:36px;height:36px;border-radius:50%;flex-shrink:0;
+      background:linear-gradient(135deg,var(--d-accent),var(--d-accent2));
+      display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;color:#fff}
+    .who .tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;
+      background:rgba(124,92,255,.18);color:#c3b4ff;margin-left:6px}
+    .lnk{color:var(--d-muted);text-decoration:none;font-size:13px;font-weight:600}
+    .lnk:hover{color:var(--d-text)}
+
+    .grid{display:grid;grid-template-columns:1fr 330px;gap:16px;align-items:start}
+    @media (max-width:980px){.grid{grid-template-columns:1fr}.side{width:68px;padding:18px 8px}
+      .side .logo b,.nav span.lb,.side .newbtn span.lb{display:none}.nav{justify-content:center}}
+
+    .panel{background:var(--d-panel);border:1px solid var(--d-line);border-radius:16px;padding:18px;margin-bottom:16px}
+    .panel h2{font-size:15px;margin:0 0 2px;color:var(--d-text)}
+    .panel .sub{font-size:12.5px;color:var(--d-muted);margin:0 0 14px}
+    .rowhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+    .rowhead h2{margin:0}
+
+    /* --- banner chào --- */
+    .hero{position:relative;overflow:hidden;border-radius:16px;padding:24px 26px;margin-bottom:16px;
+      background:linear-gradient(110deg,#221a44 0%,#2d1f55 45%,#1a1533 100%);border:1px solid #332a57}
+    .hero h2{font-size:clamp(20px,3vw,27px);margin:0 0 8px;background:linear-gradient(90deg,#b9a6ff,#e9a7ff);
+      -webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:-.02em}
+    .hero p{margin:0;color:#c9c2ea;font-size:14.5px;line-height:1.55}
+    .hero b{color:#fff}
+    .hero .cap{position:absolute;right:22px;top:50%;transform:translateY(-50%);font-size:76px;opacity:.9;
+      filter:drop-shadow(0 10px 22px rgba(124,92,255,.5));animation:bob 5s ease-in-out infinite}
+    @keyframes bob{0%,100%{transform:translateY(-50%)}50%{transform:translateY(-62%)}}
+    @media (max-width:620px){.hero .cap{display:none}}
+
+    /* --- ô số liệu --- */
+    .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:16px}
+    @media (max-width:860px){.kpis{grid-template-columns:repeat(3,1fr)}}
+    @media (max-width:420px){.kpis{grid-template-columns:repeat(2,1fr)}}
+    .kpi{background:var(--d-panel);border:1px solid var(--d-line);border-radius:14px;padding:14px}
+    .kpi .n{font-size:clamp(19px,2.1vw,24px);font-weight:800;line-height:1.1}
+    .kpi .l{font-size:11.5px;color:var(--d-muted);margin-top:3px;text-transform:uppercase;letter-spacing:.04em}
+
+    /* --- biểu đồ cột hoạt động --- */
+    .bars{display:flex;align-items:flex-end;gap:10px;height:150px;padding-top:8px}
+    .bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;height:100%;justify-content:flex-end}
+    .bar .col{width:100%;max-width:40px;border-radius:9px 9px 5px 5px;
+      background:linear-gradient(180deg,#8f6cff,#4b3aa8);min-height:5px;
+      transition:height .6s cubic-bezier(.22,.9,.3,1)}
+    .bar.today .col{background:linear-gradient(180deg,#e9a7ff,#7c5cff);
+      box-shadow:0 0 16px rgba(197,107,240,.45)}
+    .bar .v{font-size:12px;font-weight:700;color:var(--d-muted)}
+    .bar.today .v{color:#fff}
+    .bar .d{font-size:11.5px;color:var(--d-muted)}
+    .bar.today .d{color:#fff;font-weight:700}
+
+    /* --- danh sách học viên --- */
+    .stu{display:flex;align-items:center;gap:11px;padding:9px 0;border-bottom:1px solid var(--d-line)}
+    .stu:last-child{border-bottom:none}
+    .stu .av{width:34px;height:34px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;
+      justify-content:center;font-weight:700;font-size:13px;color:#fff}
+    .stu .nm{flex:1;min-width:0}
+    .stu .nm b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .stu .track{height:5px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:6px;overflow:hidden}
+    .stu .fill{height:100%;border-radius:99px;transition:width .7s cubic-bezier(.22,.9,.3,1)}
+    .stu .pc{font-size:12.5px;font-weight:700;width:46px;text-align:right;flex-shrink:0}
+
+    /* --- danh sách phiên --- */
+    .sess{display:flex;align-items:center;gap:12px;padding:11px;border-radius:12px;
+      border:1px solid transparent;text-decoration:none;color:inherit;
+      transition:background .16s ease,border-color .16s ease,transform .16s ease}
+    .sess:hover{background:var(--d-panel2);border-color:var(--d-line);transform:translateX(3px)}
+    .sess .code{width:60px;flex-shrink:0;font-family:"SF Mono",Menlo,monospace;font-size:12px;
+      font-weight:700;color:#c3b4ff;letter-spacing:.04em}
+    .sess .ti{flex:1;min-width:0}
+    .sess .ti b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .sess .ti span{display:block;font-size:11.5px;color:var(--d-muted);
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .dot-live{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--d-good);
+      margin-right:5px;animation:blink 1.6s infinite}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+    .st{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;flex-shrink:0}
+    .st.live{background:rgba(52,211,153,.16);color:var(--d-good)}
+    .st.done{background:rgba(255,255,255,.07);color:var(--d-muted)}
+
+    .perf{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px;
+      font-size:11.5px;color:var(--d-muted);font-family:"SF Mono",Menlo,monospace}
+    .perf b{color:#a9a3c9;font-weight:600}
+    .perf button{border:1px solid var(--d-line);background:var(--d-panel);color:var(--d-muted);
+      border-radius:8px;padding:4px 10px;font-size:11.5px;font-family:inherit;cursor:pointer}
+    .perf button:hover{color:var(--d-text);border-color:var(--d-accent)}
+
+    .empty{text-align:center;padding:26px 10px;color:var(--d-muted);font-size:13.5px}
+    .empty .big{font-size:34px;margin-bottom:8px}
+
+    .toast{background:#2a2545}
+    @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+  </style>
+</head>
+<body>
+  <div id="authGate" style="display:none;"></div>
+
+  <div id="appRoot" style="display:none;">
+    <div class="shell">
+      <aside class="side">
+        <div class="logo">
+          <div class="mark"><?!= include('Logo'); ?></div>
+          <b>LivePoll</b>
+        </div>
+        <a class="nav on" href="#"><span class="ic">▦</span><span class="lb">Dashboard</span></a>
+        <a class="nav" id="navHost" href="#"><span class="ic">🗳</span><span class="lb">Phiên bình chọn</span></a>
+        <a class="nav" id="navStudents" href="#stu"><span class="ic">🎓</span><span class="lb">Học viên</span></a>
+        <a class="nav" id="navAdmin" href="#" style="display:none;"><span class="ic">⚙</span><span class="lb">Tài khoản</span></a>
+        <div class="spacer"></div>
+        <a class="newbtn" id="navNew" href="#"><span class="plus"><span>+</span></span><span class="lb">Tạo phiên mới</span></a>
+      </aside>
+
+      <main class="main">
+        <div class="mainhead">
+          <h1>Dashboard</h1>
+          <div class="who">
+            <div class="av" id="avatar">?</div>
+            <div><span id="whoName"></span><span class="tag" id="whoRole"></span></div>
+            <a class="lnk" href="#" onclick="doLogout();return false;">Đăng xuất</a>
+          </div>
+        </div>
+
+        <div class="hero">
+          <span class="cap">🎓</span>
+          <h2 id="heroHi">Xin chào</h2>
+          <p id="heroLine">Đang tổng hợp số liệu…</p>
+        </div>
+
+        <div class="kpis" id="kpis"></div>
+
+        <div class="grid">
+          <div>
+            <div class="panel">
+              <div class="rowhead"><h2>Hoạt động 7 ngày qua</h2><span class="sub" style="margin:0;">số lượt trả lời</span></div>
+              <div class="bars" id="bars"></div>
+            </div>
+
+            <div class="panel" id="stu">
+              <div class="rowhead"><h2>Học viên</h2><span class="sub" style="margin:0;" id="stuCount"></span></div>
+              <p class="sub">Gộp theo tên. Thanh màu là tỷ lệ trả lời đúng ở những câu có chấm điểm.</p>
+              <div id="students"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="panel">
+              <div class="rowhead"><h2>Phiên bình chọn</h2><a class="lnk" id="allSessions" href="#">Mở tab giảng viên</a></div>
+              <div id="sessions"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="perf" id="perf"></div>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    var baseUrl_ = <?!= JSON.stringify(baseUrl) ?>;
+    <?!= include('Utils'); ?>
+    <?!= include('Auth'); ?>
+
+    function el(id) { return document.getElementById(id); }
+
+    var PALETTE = ['#7c5cff','#c56bf0','#34d399','#fbbf24','#f87171','#38bdf8','#fb7185','#a78bfa'];
+    function tint(name) {
+      var h = 0;
+      for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 9973;
+      return PALETTE[h % PALETTE.length];
+    }
+    function initials(name) {
+      var parts = String(name).trim().split(/\s+/);
+      var last = parts[parts.length - 1] || '?';
+      return last.charAt(0).toUpperCase();
+    }
+
+    el('navHost').href = baseUrl_ + '?page=host';
+    el('navNew').href = baseUrl_ + '?page=host';
+    el('allSessions').href = baseUrl_ + '?page=host';
+    el('navAdmin').href = baseUrl_ + '?page=admin';
+
+    requireAuth(function (user) {
+      el('avatar').textContent = initials(user.name);
+      el('avatar').style.background = 'linear-gradient(135deg,' + tint(user.name) + ',#c56bf0)';
+      el('whoName').textContent = user.name;
+      el('whoRole').textContent = user.role === 'admin' ? 'Quản trị' : 'Giáo viên';
+      if (user.role === 'admin') el('navAdmin').style.display = '';
+      el('heroHi').textContent = 'Xin chào, ' + user.name.split(/\s+/).slice(-1)[0];
+
+      loadDash(false);
+    });
+
+    /** @param {boolean} fresh  true = bỏ qua bộ đệm, lấy số mới nhất. */
+    function loadDash(fresh) {
+      var t0 = Date.now();
+      el('perf').innerHTML = '<span>đang tải…</span>';
+      google.script.run
+        .withSuccessHandler(function (d) {
+          render(d);
+          showPerf(d._perf, Date.now() - t0);
+        })
+        .withFailureHandler(function (err) {
+          el('heroLine').textContent = err.message || String(err);
+          el('perf').innerHTML = '';
+        })
+        .getTeacherDashboard(getAuthToken(), !!fresh);
+    }
+
+    /** Hiện thời gian thật: phần máy chủ xử lý so với trọn vòng gọi từ trình duyệt. */
+    function showPerf(p, roundTrip) {
+      if (!p) { el('perf').innerHTML = ''; return; }
+      var platform = Math.max(0, roundTrip - p.tong);
+      el('perf').innerHTML =
+        '<span>máy chủ <b>' + p.tong + 'ms</b></span>' +
+        '<span>· nền tảng <b>' + platform + 'ms</b></span>' +
+        '<span>· trọn vòng <b>' + roundTrip + 'ms</b></span>' +
+        '<span>· đọc Sheet <b>' + p.doc + '</b> lượt</span>' +
+        (p.tuDem ? '<span>· <b>từ bộ đệm</b></span>' : '') +
+        '<button onclick="loadDash(true)">Làm mới</button>';
+    }
+
+    function render(d) {
+      // ---- câu chào ----
+      var pct = d.participation.percent;
+      el('heroLine').innerHTML = pct === null
+        ? 'Bạn chưa mở câu hỏi nào. Tạo một phiên và mở bình chọn để bắt đầu theo dõi số liệu.'
+        : 'Học viên của bạn đã trả lời <b>' + pct + '%</b> số lượt được hỏi' +
+          (d.accuracy.percent !== null ? ', trong đó <b>' + d.accuracy.percent + '%</b> trả lời đúng.' : '.');
+
+      // ---- ô số liệu ----
+      var k = d.totals;
+      el('kpis').innerHTML = [
+        { n: k.sessions,        l: 'phiên' },
+        { n: k.activeSessions,  l: 'đang diễn ra' },
+        { n: k.questions,       l: 'câu hỏi' },
+        { n: k.students,        l: 'học viên' },
+        { n: k.answers,         l: 'lượt trả lời' },
+        { n: d.accuracy.percent === null ? '—' : d.accuracy.percent + '%', l: 'tỷ lệ đúng' }
+      ].map(function (x) {
+        return '<div class="kpi"><div class="n">' + x.n + '</div><div class="l">' + x.l + '</div></div>';
+      }).join('');
+
+      // ---- biểu đồ cột ----
+      var max = Math.max.apply(null, d.activity.map(function (a) { return a.count; }).concat([1]));
+      el('bars').innerHTML = d.activity.map(function (a) {
+        var h = Math.max(5, Math.round((a.count / max) * 108));
+        return '<div class="bar' + (a.isToday ? ' today' : '') + '">' +
+          '<div class="v">' + a.count + '</div>' +
+          '<div class="col" style="height:' + h + 'px"></div>' +
+          '<div class="d">' + a.label + '</div></div>';
+      }).join('');
+
+      // ---- học viên ----
+      el('stuCount').textContent = d.students.length ? d.students.length + ' người' : '';
+      el('students').innerHTML = d.students.length
+        ? d.students.map(function (s) {
+            var p = s.percent;
+            var col = p === null ? '#6b7280' : (p >= 70 ? 'var(--d-good)' : (p >= 40 ? 'var(--d-warn)' : 'var(--d-bad)'));
+            var w = p === null ? 0 : p;
+            return '<div class="stu">' +
+              '<div class="av" style="background:' + tint(s.name) + '">' + escapeHtml(initials(s.name)) + '</div>' +
+              '<div class="nm"><b>' + escapeHtml(s.name) + '</b>' +
+              '<div class="track"><div class="fill" style="width:' + w + '%;background:' + col + '"></div></div></div>' +
+              '<div class="pc" style="color:' + col + '">' + (p === null ? s.answered + ' lượt' : p + '%') + '</div>' +
+              '</div>';
+          }).join('')
+        : '<div class="empty"><div class="big">🎓</div>Chưa có học viên nào tham gia.</div>';
+
+      // ---- phiên ----
+      el('sessions').innerHTML = d.sessions.length
+        ? d.sessions.slice(0, 12).map(function (s) {
+            var live = s.status === 'active';
+            return '<a class="sess" href="' + baseUrl_ + '?page=report&session=' + encodeURIComponent(s.sessionId) + '">' +
+              '<span class="code">' + escapeHtml(s.code) + '</span>' +
+              '<span class="ti"><b>' + (live ? '<span class="dot-live"></span>' : '') + escapeHtml(s.title) + '</b>' +
+              '<span>' + formatDateVN(s.createdAt) + ' · ' + s.questionCount + ' câu · ' + s.playerCount + ' người' +
+              (d.isAdmin && !s.isMine && s.ownerName ? ' · ' + escapeHtml(s.ownerName) : '') + '</span></span>' +
+              '<span class="st ' + (live ? 'live' : 'done') + '">' + (live ? 'Đang chạy' : 'Xong') + '</span></a>';
+          }).join('')
+        : '<div class="empty"><div class="big">🗳️</div>Chưa có phiên nào.</div>';
+    }
+  </script>
+</body>
+</html>
